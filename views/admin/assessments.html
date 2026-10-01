@@ -123,8 +123,8 @@
               class="rounded hover:bg-blue-500 transition-all duration-200 p-4 cursor-pointer hover:text-white ease-in-out"
             >
               <a href="./id-cards.html"
-                ><i class="fa-solid fa-qrcode text-current"></i>
-                Generate ID Card</a
+                ><i class="fa-solid fa-qrcode text-current"></i> Generate ID
+                Card</a
               >
             </li>
             <li
@@ -281,7 +281,10 @@
               <li
                 class="rounded hover:bg-blue-500 hover:text-white p-4 transition"
               >
-                <a href="./attendance-view.html" class="flex items-center gap-3">
+                <a
+                  href="./attendance-view.html"
+                  class="flex items-center gap-3"
+                >
                   <i class="fa-solid fa-clipboard-list"></i>
                   Attendance
                 </a>
@@ -295,9 +298,7 @@
                 </a>
               </li>
 
-              <li
-                class="rounded bg-blue-500 text-white p-4 transition"
-              >
+              <li class="rounded bg-blue-500 text-white p-4 transition">
                 <a href="./results.html" class="flex items-center gap-3">
                   <i class="fa-solid fa-chart-column"></i>
                   Reports
@@ -564,17 +565,20 @@
             </div>
           </div>
 
-                    <!-- Attendance -->
+          <!-- Attendance -->
           <div>
             <h3 class="text-lg font-bold text-gray-800 mb-3">
-              Attendance 
+              Attendance
               <span class="text-xs font-normal text-gray-500 ml-2">
-                <i class="fa-solid fa-info-circle"></i> Auto-calculated from daily records
+                <i class="fa-solid fa-info-circle"></i> Auto-calculated from
+                daily records
               </span>
             </h3>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">School Opened</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >School Opened</label
+                >
                 <input
                   type="number"
                   id="schoolOpened"
@@ -584,7 +588,9 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Present</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Present</label
+                >
                 <input
                   type="number"
                   id="present"
@@ -594,7 +600,9 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Absent</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Absent</label
+                >
                 <input
                   type="number"
                   id="absent"
@@ -901,13 +909,33 @@
         </form>
       </div>
     </div>
-
     <script src="./js/config.js"></script>
     <script src="./js/api.js"></script>
     <script src="./js/auth.js"></script>
     <script src="./js/utils.js"></script>
     <script src="./js/guard.js"></script>
     <script src="./js/search.js"></script>
+    <script src="./js/offline-db.js"></script>
+    <script src="./js/offline-sync.js"></script>
     <script src="./js/assessments.js"></script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          // This looks for sw.js in the same folder as the HTML file
+          navigator.serviceWorker
+            .register("../sw.js")
+            .then((registration) => {
+              console.log(
+                "✅ Service Worker registered successfully:",
+                registration.scope,
+              );
+            })
+            .catch((error) => {
+              console.error("❌ Service Worker registration failed:", error);
+            });
+        });
+      }
+    </script>
   </body>
 </html>

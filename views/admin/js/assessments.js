@@ -8,24 +8,64 @@ let allSessions = [];
 let allTerms = [];
 
 /* =========================================================
-LOAD INITIAL DATA
+LOAD INITIAL DATA (With Offline Caching)
 ========================================================= */
 async function loadInitialData() {
   try {
+    // ✅ 1. OFFLINE CHECK: If offline, try to load from localStorage cache
+    if (!navigator.onLine) {
+      const cachedStudents = localStorage.getItem('cached_students');
+      const cachedSessions = localStorage.getItem('cached_sessions');
+      const cachedTerms = localStorage.getItem('cached_terms');
+
+      if (cachedStudents) allStudents = JSON.parse(cachedStudents);
+      if (cachedSessions) allSessions = JSON.parse(cachedSessions);
+      if (cachedTerms) allTerms = JSON.parse(cachedTerms);
+
+      populateFilterDropdowns();
+      populateFormDropdowns();
+      console.log("📴 Loaded initial data from offline cache.");
+      return; // Exit early, don't try to fetch from the network
+    }
+
+    // ✅ 2. ONLINE: Fetch fresh data from the server
     const [studentsRes, sessionsRes, termsRes] = await Promise.all([
       apiRequest("/admin/students"),
       apiRequest("/admin/sessions"),
       apiRequest("/admin/terms"),
     ]);
 
-    if (studentsRes.ok) allStudents = studentsRes.data?.students || [];
-    if (sessionsRes.ok) allSessions = sessionsRes.data?.sessions || [];
-    if (termsRes.ok) allTerms = termsRes.data?.terms || [];
+    if (studentsRes.ok) {
+      allStudents = studentsRes.data?.students || [];
+      localStorage.setItem('cached_students', JSON.stringify(allStudents)); // ✅ Cache it
+    }
+    if (sessionsRes.ok) {
+      allSessions = sessionsRes.data?.sessions || [];
+      localStorage.setItem('cached_sessions', JSON.stringify(allSessions)); // ✅ Cache it
+    }
+    if (termsRes.ok) {
+      allTerms = termsRes.data?.terms || [];
+      localStorage.setItem('cached_terms', JSON.stringify(allTerms)); // ✅ Cache it
+    }
 
     populateFilterDropdowns();
     populateFormDropdowns();
+    console.log("🌐 Loaded fresh initial data from server and cached it.");
+    
   } catch (error) {
     console.error("Failed to load initial data:", error);
+    
+    const cachedStudents = localStorage.getItem('cached_students');
+    const cachedSessions = localStorage.getItem('cached_sessions');
+    const cachedTerms = localStorage.getItem('cached_terms');
+
+    if (cachedStudents) allStudents = JSON.parse(cachedStudents);
+    if (cachedSessions) allSessions = JSON.parse(cachedSessions);
+    if (cachedTerms) allTerms = JSON.parse(cachedTerms);
+
+    populateFilterDropdowns();
+    populateFormDropdowns();
+    console.log("Network failed, fell back to cached data.");
   }
 }
 
@@ -254,7 +294,6 @@ CREATE ASSESSMENT
 async function createAssessment() {
   const form = document.getElementById("addAssessmentForm");
   const createButton = document.getElementById("createAssessmentBtn");
-
   if (!form) return;
 
   const student = document.getElementById("assessmentStudent")?.value;
@@ -264,14 +303,11 @@ async function createAssessment() {
   hideMessage("addAssessmentFormMessage");
 
   if (!student || !session || !term) {
-    showMessage(
-      "addAssessmentFormMessage",
-      "Please select student, session, and term.",
-      "error",
-    );
+    showMessage("addAssessmentFormMessage", "Please select student, session, and term.", "error");
     return;
   }
 
+  // Gather all form data
   const attendance = {
     schoolOpened: parseInt(document.getElementById("schoolOpened")?.value) || 0,
     present: parseInt(document.getElementById("present")?.value) || 0,
@@ -279,70 +315,70 @@ async function createAssessment() {
   };
 
   const affective = {
-    punctuality:
-      parseInt(document.getElementById("punctuality")?.value) || null,
+    punctuality: parseInt(document.getElementById("punctuality")?.value) || null,
     neatness: parseInt(document.getElementById("neatness")?.value) || null,
     honesty: parseInt(document.getElementById("honesty")?.value) || null,
     politeness: parseInt(document.getElementById("politeness")?.value) || null,
-    attentiveness:
-      parseInt(document.getElementById("attentiveness")?.value) || null,
+    attentiveness: parseInt(document.getElementById("attentiveness")?.value) || null,
     leadership: parseInt(document.getElementById("leadership")?.value) || null,
   };
 
   const psychomotor = {
-    handwriting:
-      parseInt(document.getElementById("handwriting")?.value) || null,
+    handwriting: parseInt(document.getElementById("handwriting")?.value) || null,
     sports: parseInt(document.getElementById("sports")?.value) || null,
-    handlingTools:
-      parseInt(document.getElementById("handlingTools")?.value) || null,
+    handlingTools: parseInt(document.getElementById("handlingTools")?.value) || null,
     drawing: parseInt(document.getElementById("drawing")?.value) || null,
   };
 
-  const nextTermBegins =
-    document.getElementById("nextTermBegins")?.value || null;
-  const classTeacherComment =
-    document.getElementById("classTeacherComment")?.value || "";
-  const principalComment =
-    document.getElementById("principalComment")?.value || "";
+  const nextTermBegins = document.getElementById("nextTermBegins")?.value || null;
+  const classTeacherComment = document.getElementById("classTeacherComment")?.value || "";
+  const principalComment = document.getElementById("principalComment")?.value || "";
 
+  const formData = {
+    student, session, term, attendance, affective, psychomotor,
+    nextTermBegins, classTeacherComment, principalComment,
+  };
+
+  // ✅ 1. OFFLINE CHECK: If no internet, save to IndexedDB queue
+  if (!navigator.onLine) {
+    try {
+      const offlineId = crypto.randomUUID();
+      await window.OfflineQueue.enqueue({
+        method: "POST",
+        url: "/admin/student-assessments", // Adjust to "/teacher/student-assessments" if your teacher route is different
+        payload: { ...formData, offlineId }
+      });
+      
+      showMessage("addAssessmentFormMessage", "✅ Assessment saved offline! It will sync automatically when you reconnect.", "success");
+      form.reset();
+      setTimeout(() => closeAddAssessmentModal(), 1500);
+      return; // ✅ Stop execution here, do not attempt API call
+    } catch (error) {
+      console.error("Failed to save offline:", error);
+      showMessage("addAssessmentFormMessage", "Failed to save offline.", "error");
+      return;
+    }
+  }
+
+  // ✅ 2. ONLINE LOGIC: Proceed with normal API request
   try {
     setButtonLoading(createButton, true, "Creating assessment...");
-
-    const response = await apiRequest("/admin/student-assessments", {
+    const response = await apiRequest("/admin/student-assessments", { // Adjust URL if needed
       method: "POST",
-      body: JSON.stringify({
-        student,
-        session,
-        term,
-        attendance,
-        affective,
-        psychomotor,
-        nextTermBegins,
-        classTeacherComment,
-        principalComment,
-      }),
+      body: JSON.stringify(formData),
     });
 
     if (!response.ok) {
       throw new Error(response.data?.message || "Failed to create assessment.");
     }
 
-    showMessage(
-      "addAssessmentFormMessage",
-      response.data?.message || "Assessment created successfully.",
-      "success",
-    );
+    showMessage("addAssessmentFormMessage", response.data?.message || "Assessment created successfully.", "success");
     form.reset();
     await loadAssessments();
-
     setTimeout(() => closeAddAssessmentModal(), 1000);
   } catch (error) {
     console.error("Failed to create assessment:", error);
-    showMessage(
-      "addAssessmentFormMessage",
-      error.message || "Failed to create assessment.",
-      "error",
-    );
+    showMessage("addAssessmentFormMessage", error.message || "Failed to create assessment.", "error");
   } finally {
     setButtonLoading(createButton, false);
   }

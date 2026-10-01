@@ -677,5 +677,24 @@
     <script src="./js/guard.js"></script>
     <script src="./js/search.js"></script>
     <script src="./js/results.js"></script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          // This looks for sw.js in the same folder as the HTML file
+          navigator.serviceWorker
+            .register("../sw.js")
+            .then((registration) => {
+              console.log(
+                "✅ Service Worker registered successfully:",
+                registration.scope,
+              );
+            })
+            .catch((error) => {
+              console.error("❌ Service Worker registration failed:", error);
+            });
+        });
+      }
+    </script>
   </body>
 </html>

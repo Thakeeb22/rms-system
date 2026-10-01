@@ -6,10 +6,31 @@ let allSessions = [];
 let allTerms = [];
 
 /* =========================================================
-LOAD INITIAL DATA
+LOAD INITIAL DATA (With Offline Caching)
 ========================================================= */
 async function loadInitialData() {
   try {
+    // ✅ 1. OFFLINE CHECK: If offline, try to load from localStorage cache
+    if (!navigator.onLine) {
+      const cachedClasses = localStorage.getItem('cached_classes');
+      const cachedSessions = localStorage.getItem('cached_sessions');
+      const cachedTerms = localStorage.getItem('cached_terms');
+      const cachedSubjects = localStorage.getItem('cached_subjects');
+      const cachedStudents = localStorage.getItem('cached_students');
+
+      if (cachedClasses) allClasses = JSON.parse(cachedClasses);
+      if (cachedSessions) allSessions = JSON.parse(cachedSessions);
+      if (cachedTerms) allTerms = JSON.parse(cachedTerms);
+      if (cachedSubjects) allSubjects = JSON.parse(cachedSubjects);
+      if (cachedStudents) allStudents = JSON.parse(cachedStudents);
+
+      populateFilterDropdowns();
+      populateBulkActionDropdowns();
+      console.log("📴 Loaded initial data from offline cache.");
+      return; // Exit early, don't try to fetch from the network
+    }
+
+    // ✅ 2. ONLINE: Fetch fresh data from the server
     const [classesRes, sessionsRes, termsRes, subjectsRes, studentsRes] = await Promise.all([
       apiRequest("/admin/classes"),
       apiRequest("/admin/sessions"),
@@ -18,19 +39,52 @@ async function loadInitialData() {
       apiRequest("/admin/students"),
     ]);
 
-    if (classesRes.ok) allClasses = classesRes.data?.classes || [];
-    if (sessionsRes.ok) allSessions = sessionsRes.data?.sessions || [];
-    if (termsRes.ok) allTerms = termsRes.data?.terms || [];
-    if (subjectsRes.ok) allSubjects = subjectsRes.data?.subjects || [];
-    if (studentsRes.ok) allStudents = studentsRes.data?.students || [];
+    if (classesRes.ok) {
+      allClasses = classesRes.data?.classes || [];
+      localStorage.setItem('cached_classes', JSON.stringify(allClasses));
+    }
+    if (sessionsRes.ok) {
+      allSessions = sessionsRes.data?.sessions || [];
+      localStorage.setItem('cached_sessions', JSON.stringify(allSessions));
+    }
+    if (termsRes.ok) {
+      allTerms = termsRes.data?.terms || [];
+      localStorage.setItem('cached_terms', JSON.stringify(allTerms));
+    }
+    if (subjectsRes.ok) {
+      allSubjects = subjectsRes.data?.subjects || [];
+      localStorage.setItem('cached_subjects', JSON.stringify(allSubjects));
+    }
+    if (studentsRes.ok) {
+      allStudents = studentsRes.data?.students || [];
+      localStorage.setItem('cached_students', JSON.stringify(allStudents));
+    }
 
     populateFilterDropdowns();
     populateBulkActionDropdowns();
+    console.log("🌐 Loaded fresh initial data from server and cached it.");
+    
   } catch (error) {
     console.error("Failed to load initial data:", error);
+    
+    // ✅ 3. FALLBACK: If online fetch fails, try to use the cache anyway
+    const cachedClasses = localStorage.getItem('cached_classes');
+    const cachedSessions = localStorage.getItem('cached_sessions');
+    const cachedTerms = localStorage.getItem('cached_terms');
+    const cachedSubjects = localStorage.getItem('cached_subjects');
+    const cachedStudents = localStorage.getItem('cached_students');
+
+    if (cachedClasses) allClasses = JSON.parse(cachedClasses);
+    if (cachedSessions) allSessions = JSON.parse(cachedSessions);
+    if (cachedTerms) allTerms = JSON.parse(cachedTerms);
+    if (cachedSubjects) allSubjects = JSON.parse(cachedSubjects);
+    if (cachedStudents) allStudents = JSON.parse(cachedStudents);
+
+    populateFilterDropdowns();
+    populateBulkActionDropdowns();
+    console.log("⚠️ Network failed, fell back to cached data.");
   }
 }
-
 /* =========================================================
 POPULATE DROPDOWNS
 ========================================================= */

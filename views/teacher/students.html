@@ -125,11 +125,11 @@
         </button>
       </header>
 
-      <!-- Mobile Menu (Simplified for brevity, copy from dashboard.html if needed) -->
+      <!-- Mobile Navigation -->
       <div id="mobileMenu" class="hidden md:hidden fixed inset-0 z-50">
         <div id="mobileMenuOverlay" class="absolute inset-0 bg-black/40"></div>
         <aside
-          class="hidden md:col-span-1 row-span-2 h-screen bg-white md:flex md:flex-col justify-start border-r-2 border-gray-300"
+          class="absolute right-0 top-0 h-full w-72 bg-white shadow-xl p-5 overflow-y-auto"
         >
           <div class="flex items-center justify-between mb-6">
             <h2 class="text-xl font-bold text-blue-500">Teacher Portal</h2>
@@ -149,7 +149,7 @@
               </li>
               <li class="rounded bg-blue-500 text-white p-3">
                 <a href="./students.html" class="flex items-center gap-3"
-                  ><i class="fa-solid fa-user-graduate"></i> My Students</a
+                  ><i class="fa-solid fa-user-graduate"></i> Students</a
                 >
               </li>
               <li class="rounded hover:bg-blue-500 hover:text-white p-3">
@@ -201,6 +201,27 @@
       <main
         class="col-span-1 md:col-span-5 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-4"
       >
+        <!-- Offline Banner (Place at the top of your main content area, e.g., under <main>) -->
+        <div
+          id="offlineBanner"
+          class="hidden bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4 rounded-lg"
+        >
+          <div class="flex items-center">
+            <div class="flex-shrink-0">
+              <i class="fa-solid fa-wifi text-yellow-400 text-xl"></i>
+            </div>
+            <div class="ml-3">
+              <p class="text-sm font-medium text-yellow-800">
+                <i class="fa-solid fa-circle-info mr-1"></i>
+                You are viewing offline data
+              </p>
+              <p class="text-xs text-yellow-700 mt-1">
+                Data will automatically refresh when you reconnect to the
+                internet.
+              </p>
+            </div>
+          </div>
+        </div>
         <div class="col-span-1 md:col-span-4">
           <h1 class="text-3xl font-bold text-gray-800">My Students</h1>
           <p class="text-gray-500 mt-1">
@@ -900,6 +921,25 @@
     <script src="../admin/js/auth.js"></script>
     <script src="../admin/js/utils.js"></script>
     <script src="../admin/js/guard.js"></script>
+    <script src="../admin/js/offline-db.js"></script>
+    <script src="../admin/js/offline-sync.js"></script>
     <script src="./js/students.js"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker
+            .register("../sw.js")
+            .then((registration) => {
+              console.log(
+                "✅ Service Worker registered successfully:",
+                registration.scope,
+              );
+            })
+            .catch((error) => {
+              console.error("❌ Service Worker registration failed:", error);
+            });
+        });
+      }
+    </script>
   </body>
 </html>

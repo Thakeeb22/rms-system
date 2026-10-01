@@ -202,6 +202,27 @@
       <main
         class="col-span-1 md:col-span-5 grid grid-cols-1 overflow-y-auto justify-center p-4 gap-4 min-h-0"
       >
+        <!-- Offline Banner -->
+        <div
+          id="offlineBanner"
+          class="hidden bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4 rounded-lg"
+        >
+          <div class="flex items-center">
+            <div class="flex-shrink-0">
+              <i class="fa-solid fa-wifi text-yellow-400 text-xl"></i>
+            </div>
+            <div class="ml-3">
+              <p class="text-sm font-medium text-yellow-800">
+                <i class="fa-solid fa-circle-info mr-1"></i>
+                You are viewing offline data
+              </p>
+              <p class="text-xs text-yellow-700 mt-1">
+                Data will automatically refresh when you reconnect to the
+                internet.
+              </p>
+            </div>
+          </div>
+        </div>
         <header
           class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2"
         >
@@ -254,6 +275,27 @@
     <script src="../admin/js/auth.js"></script>
     <script src="../admin/js/utils.js"></script>
     <script src="../admin/js/guard.js"></script>
+    <script src="../admin/js/offline-db.js"></script>
+    <script src="../admin/js/offline-sync.js"></script>
     <script src="./js/teacher-attendance.js"></script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          // This looks for sw.js in the same folder as the HTML file
+          navigator.serviceWorker
+            .register("../sw.js")
+            .then((registration) => {
+              console.log(
+                "✅ Service Worker registered successfully:",
+                registration.scope,
+              );
+            })
+            .catch((error) => {
+              console.error("❌ Service Worker registration failed:", error);
+            });
+        });
+      }
+    </script>
   </body>
 </html>

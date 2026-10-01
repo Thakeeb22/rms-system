@@ -1,34 +1,69 @@
 // 1. Enforce teacher role using the existing guard system
 requireTeacher();
 
-// 2. Setup generic utilities (assuming setupLogout and setupMobileMenu are in auth.js or a shared utils file)
-// If they are in auth.js, ensure they are imported or available globally.
+// 2. Setup generic utilities
 if (typeof setupLogout === 'function') setupLogout();
 if (typeof setupMobileMenu === 'function') setupMobileMenu();
 
 let dashboardData = null;
 
 /* =========================================================
-LOAD DASHBOARD
+LOAD DASHBOARD (With Offline Caching)
 ========================================================= */
 async function loadDashboard() {
   try {
-    // This endpoint needs to be created in the backend (see Step 3 below)
-    const response = await apiRequest("/teacher/dashboard");
+    // ✅ OFFLINE CHECK: If offline, load from cache
+    if (!navigator.onLine) {
+      const cachedData = localStorage.getItem('cached_teacher_dashboard');
+      if (cachedData) {
+        dashboardData = JSON.parse(cachedData);
+        renderTeacherInfo();
+        renderStats();
+        renderAssignments();
+        renderRecentResults();
+        showOfflineBanner();
+        console.log('📴 Teacher dashboard loaded from offline cache');
+        return;
+      } else {
+        alert('No cached data available. Please connect to the internet.');
+        return;
+      }
+    }
 
+    // ✅ ONLINE: Fetch fresh data from server
+    const response = await apiRequest("/teacher/dashboard");
     if (!response.ok) {
       throw new Error(response.data?.message || "Failed to load dashboard.");
     }
 
     dashboardData = response.data?.dashboard;
-
+    
+    // ✅ Cache the data
+    localStorage.setItem('cached_teacher_dashboard', JSON.stringify(dashboardData));
+    
     renderTeacherInfo();
     renderStats();
     renderAssignments();
     renderRecentResults();
+    hideOfflineBanner();
+    console.log('🌐 Teacher dashboard loaded fresh and cached');
+
   } catch (error) {
     console.error("Failed to load dashboard:", error);
-    alert(error.message || "Failed to load dashboard. Please try again or contact admin.");
+    
+    // ✅ FALLBACK: Try to use cached data
+    const cachedData = localStorage.getItem('cached_teacher_dashboard');
+    if (cachedData) {
+      dashboardData = JSON.parse(cachedData);
+      renderTeacherInfo();
+      renderStats();
+      renderAssignments();
+      renderRecentResults();
+      showOfflineBanner();
+      console.log('⚠️ Network failed, fell back to cached dashboard data');
+    } else {
+      alert(error.message || "Failed to load dashboard. Please try again or contact admin.");
+    }
   }
 }
 
@@ -42,7 +77,7 @@ function renderTeacherInfo() {
   document.getElementById("teacherName").textContent = teacher.fullname || "Teacher";
   document.getElementById("currentSession").textContent = currentSession?.sessionName || "Not Set";
   document.getElementById("currentTerm").textContent = currentTerm?.termName || "Not Set";
-
+  
   const assignedClassEl = document.getElementById("assignedClass");
   
   // ✅ Check if they are a Class Teacher (Homeroom)
@@ -50,15 +85,14 @@ function renderTeacherInfo() {
     assignedClassEl.textContent = teacher.assignedClass.className;
     assignedClassEl.title = "You are the Class Teacher for this class";
     assignedClassEl.className = "text-blue-100 font-semibold";
-  } 
+  }
   // ✅ Fallback: If they are only a Subject Teacher
   else if (myAssignments && myAssignments.length > 0) {
-    // Get unique classes they teach in
     const uniqueClasses = [...new Set(myAssignments.map(a => a.class?.className))];
     assignedClassEl.textContent = `Subject Teacher (${uniqueClasses.join(', ')})`;
     assignedClassEl.title = "You are a Subject Teacher, not a Class Teacher";
     assignedClassEl.className = "text-gray-600";
-  } 
+  }
   // ✅ Fallback: No assignments at all
   else {
     assignedClassEl.textContent = "None";
@@ -71,7 +105,7 @@ RENDER STATS
 ========================================================= */
 function renderStats() {
   if (!dashboardData) return;
-
+  
   document.getElementById("statStudents").textContent = dashboardData.totalStudents || 0;
   document.getElementById("statSubjects").textContent = dashboardData.totalAssignments || 0;
   document.getElementById("statResults").textContent = dashboardData.totalResults || 0;
@@ -86,10 +120,10 @@ RENDER ASSIGNMENTS
 function renderAssignments() {
   const container = document.getElementById("assignmentsContainer");
   const loading = document.getElementById("assignmentsLoading");
-
+  
   if (!container) return;
   if (loading) loading.classList.add("hidden");
-
+  
   if (!dashboardData || !dashboardData.myAssignments || dashboardData.myAssignments.length === 0) {
     container.innerHTML = `
       <div class="text-center py-8 text-gray-500">
@@ -100,25 +134,25 @@ function renderAssignments() {
     `;
     return;
   }
-
+  
   container.innerHTML = dashboardData.myAssignments
     .map(
       (assignment) => `
-      <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-            <i class="fa-solid fa-book text-blue-500"></i>
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+              <i class="fa-solid fa-book text-blue-500"></i>
+            </div>
+            <div>
+              <p class="font-semibold text-gray-800">${escapeHTML(assignment.subject?.subjectName || "N/A")}</p>
+              <p class="text-xs text-gray-500">Class: ${escapeHTML(assignment.class?.className || "N/A")}</p>
+            </div>
           </div>
-          <div>
-            <p class="font-semibold text-gray-800">${escapeHTML(assignment.subject?.subjectName || "N/A")}</p>
-            <p class="text-xs text-gray-500">Class: ${escapeHTML(assignment.class?.className || "N/A")}</p>
-          </div>
+          <a href="./results.html?subjectId=${assignment.subject?._id}&classId=${assignment.class?._id}" class="px-3 py-1.5 bg-blue-500 text-white text-xs font-semibold rounded-lg hover:bg-blue-600 transition">
+            Enter Marks
+          </a>
         </div>
-        <a href="./results.html?subjectId=${assignment.subject?._id}&classId=${assignment.class?._id}" class="px-3 py-1.5 bg-blue-500 text-white text-xs font-semibold rounded-lg hover:bg-blue-600 transition">
-          Enter Marks
-        </a>
-      </div>
-    `
+      `
     )
     .join("");
 }
@@ -129,10 +163,10 @@ RENDER RECENT RESULTS
 function renderRecentResults() {
   const container = document.getElementById("recentResultsContainer");
   const loading = document.getElementById("recentResultsLoading");
-
+  
   if (!container) return;
   if (loading) loading.classList.add("hidden");
-
+  
   if (!dashboardData || !dashboardData.recentResults || dashboardData.recentResults.length === 0) {
     container.innerHTML = `
       <div class="text-center py-8 text-gray-500">
@@ -143,33 +177,64 @@ function renderRecentResults() {
     `;
     return;
   }
-
+  
   container.innerHTML = dashboardData.recentResults
     .map(
       (result) => `
-      <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
-            <i class="fa-solid fa-user-graduate text-purple-500"></i>
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
+              <i class="fa-solid fa-user-graduate text-purple-500"></i>
+            </div>
+            <div>
+              <p class="font-semibold text-gray-800">${escapeHTML(result.student?.fullname || "N/A")}</p>
+              <p class="text-xs text-gray-500">${escapeHTML(result.subject?.subjectName || "N/A")} • ${result.total}/100</p>
+            </div>
           </div>
-          <div>
-            <p class="font-semibold text-gray-800">${escapeHTML(result.student?.fullname || "N/A")}</p>
-            <p class="text-xs text-gray-500">${escapeHTML(result.subject?.subjectName || "N/A")} • ${result.total}/100</p>
+          <div class="text-right">
+            <span class="px-2 py-1 text-xs font-semibold rounded-full ${getGradeColor(result.grade)}">
+              ${result.grade}
+            </span>
+            <p class="text-xs mt-1 ${result.published ? "text-green-600" : "text-yellow-600"}">
+              ${result.published ? "Published" : "Pending"}
+            </p>
           </div>
         </div>
-        <div class="text-right">
-          <span class="px-2 py-1 text-xs font-semibold rounded-full ${getGradeColor(result.grade)}">
-            ${result.grade}
-          </span>
-          <p class="text-xs mt-1 ${result.published ? "text-green-600" : "text-yellow-600"}">
-            ${result.published ? "Published" : "Pending"}
-          </p>
-        </div>
-      </div>
-    `
+      `
     )
     .join("");
 }
+
+/* =========================================================
+OFFLINE BANNER CONTROLS
+========================================================= */
+function showOfflineBanner() {
+  const banner = document.getElementById('offlineBanner');
+  if (banner) {
+    banner.classList.remove('hidden');
+  }
+}
+
+function hideOfflineBanner() {
+  const banner = document.getElementById('offlineBanner');
+  if (banner) {
+    banner.classList.add('hidden');
+  }
+}
+
+/* =========================================================
+LISTEN FOR ONLINE/OFFLINE EVENTS
+========================================================= */
+window.addEventListener('online', () => {
+  console.log('🌐 Back online! Refreshing dashboard...');
+  hideOfflineBanner();
+  loadDashboard();
+});
+
+window.addEventListener('offline', () => {
+  console.log('📴 Went offline. Showing cached dashboard.');
+  showOfflineBanner();
+});
 
 /* =========================================================
 HELPERS
@@ -189,11 +254,11 @@ function getGradeColor(grade) {
 function escapeHTML(value) {
   if (value === null || value === undefined) return "";
   return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
+    .replace(/"/g, "")
+    .replace(/'/g, "'");
 }
 
 /* =========================================================

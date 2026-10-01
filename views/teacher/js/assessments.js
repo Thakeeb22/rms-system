@@ -7,30 +7,72 @@ let teacherStudents = [];
 let editingAssessmentId = null;
 
 /* =========================================================
-LOAD INITIAL DATA
+LOAD INITIAL DATA (With Offline Caching)
 ========================================================= */
 async function loadInitialData() {
   try {
-    // Get teacher's dashboard data (includes currentSession, currentTerm, students)
+    // ✅ OFFLINE CHECK: If offline, try to load from localStorage cache
+    if (!navigator.onLine) {
+      const cachedStudents = localStorage.getItem('cached_teacher_students');
+      const cachedSession = localStorage.getItem('cached_teacher_session');
+      const cachedTerm = localStorage.getItem('cached_teacher_term');
+      
+      if (cachedStudents) teacherStudents = JSON.parse(cachedStudents);
+      
+      if (cachedSession && cachedTerm) {
+        const session = JSON.parse(cachedSession);
+        const term = JSON.parse(cachedTerm);
+        populateSessionTermFilters(session, term);
+        populateModalDropdowns(session, term);
+      }
+      
+      populateStudentFilter();
+      showOfflineBanner();
+      console.log("📴 Loaded initial data from offline cache.");
+      return;
+    }
+
+    // ✅ ONLINE: Fetch fresh data from server
     const dashboardRes = await apiRequest("/teacher/dashboard");
     if (dashboardRes.ok && dashboardRes.data?.dashboard) {
       const dashboard = dashboardRes.data.dashboard;
       teacherStudents = dashboard.students || [];
-
-      // Populate filter dropdowns with current session/term only
-      populateSessionTermFilters(
-        dashboard.currentSession,
-        dashboard.currentTerm,
-      );
-
-      // Populate student filter
+      
+      // ✅ Cache the data
+      localStorage.setItem('cached_teacher_students', JSON.stringify(teacherStudents));
+      if (dashboard.currentSession) {
+        localStorage.setItem('cached_teacher_session', JSON.stringify(dashboard.currentSession));
+      }
+      if (dashboard.currentTerm) {
+        localStorage.setItem('cached_teacher_term', JSON.stringify(dashboard.currentTerm));
+      }
+      
+      populateSessionTermFilters(dashboard.currentSession, dashboard.currentTerm);
       populateStudentFilter();
-
-      // Populate modal dropdowns with current session/term only
       populateModalDropdowns(dashboard.currentSession, dashboard.currentTerm);
+      hideOfflineBanner();
+      console.log("🌐 Loaded fresh initial data and cached it.");
     }
   } catch (error) {
     console.error("Failed to load initial data:", error);
+    
+    // ✅ FALLBACK: Try to use cached data
+    const cachedStudents = localStorage.getItem('cached_teacher_students');
+    const cachedSession = localStorage.getItem('cached_teacher_session');
+    const cachedTerm = localStorage.getItem('cached_teacher_term');
+    
+    if (cachedStudents) teacherStudents = JSON.parse(cachedStudents);
+    
+    if (cachedSession && cachedTerm) {
+      const session = JSON.parse(cachedSession);
+      const term = JSON.parse(cachedTerm);
+      populateSessionTermFilters(session, term);
+      populateModalDropdowns(session, term);
+    }
+    
+    populateStudentFilter();
+    showOfflineBanner();
+    console.log("⚠️ Network failed, fell back to cached data.");
   }
 }
 
@@ -275,7 +317,7 @@ function closeAssessmentModal() {
 }
 
 /* =========================================================
-SAVE ASSESSMENT
+SAVE ASSESSMENT (With Offline Queue Support)
 ========================================================= */
 async function saveAssessment(event) {
   event.preventDefault();
@@ -345,23 +387,47 @@ async function saveAssessment(event) {
       : "/admin/student-assessments";
     const method = editingAssessmentId ? "PUT" : "POST";
 
-    const response = await apiRequest(url, {
-      method,
-      body: JSON.stringify(payload),
-    });
+    // ✅ OFFLINE CHECK: If no internet, save to IndexedDB queue
+    if (!navigator.onLine) {
+      if (window.OfflineQueue) {
+        const offlineId = crypto.randomUUID();
+        await window.OfflineQueue.enqueue({
+          method,
+          url,
+          payload: { ...payload, offlineId }
+        });
+        
+        showMessage(
+          "assessmentFormMessage",
+          "📡 You are offline. Assessment saved locally and will sync automatically.",
+          "success",
+        );
+        setTimeout(() => {
+          closeAssessmentModal();
+        }, 1500);
+      } else {
+        throw new Error("Offline queue not initialized.");
+      }
+    } else {
+      // ✅ ONLINE: Standard API call
+      const response = await apiRequest(url, {
+        method,
+        body: JSON.stringify(payload),
+      });
 
-    if (!response.ok)
-      throw new Error(response.data?.message || "Failed to save assessment.");
+      if (!response.ok)
+        throw new Error(response.data?.message || "Failed to save assessment.");
 
-    showMessage(
-      "assessmentFormMessage",
-      response.data?.message || "Assessment saved successfully!",
-      "success",
-    );
-    setTimeout(() => {
-      closeAssessmentModal();
-      loadAssessments();
-    }, 1000);
+      showMessage(
+        "assessmentFormMessage",
+        response.data?.message || "Assessment saved successfully!",
+        "success",
+      );
+      setTimeout(() => {
+        closeAssessmentModal();
+        loadAssessments();
+      }, 1000);
+    }
   } catch (error) {
     console.error("Failed to save assessment:", error);
     showMessage(
@@ -373,7 +439,6 @@ async function saveAssessment(event) {
     setButtonLoading(saveBtn, false);
   }
 }
-
 /* =========================================================
 DELETE ASSESSMENT
 ========================================================= */
@@ -478,7 +543,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 });
 // ==========================================
-// AUTO-FILL ATTENDANCE STATS IN MODAL
+// AUTO-FILL ATTENDANCE STATS IN MODAL (Offline-Aware)
 // ==========================================
 const assessmentStudent = document.getElementById("assessmentStudent");
 const assessmentSession = document.getElementById("assessmentSession");
@@ -491,17 +556,31 @@ async function autoFillAttendanceStats() {
 
   // Only fetch if all three are selected
   if (studentId && sessionId && termId) {
+    // ✅ OFFLINE CHECK: If offline, show a message
+    if (!navigator.onLine) {
+      const schoolOpenedEl = document.getElementById("schoolOpened");
+      const presentEl = document.getElementById("present");
+      const absentEl = document.getElementById("absent");
+      
+      if (schoolOpenedEl) schoolOpenedEl.value = 0;
+      if (presentEl) presentEl.value = 0;
+      if (absentEl) absentEl.value = 0;
+      
+      console.log("📴 Offline mode: Attendance stats set to 0. Will auto-fill when online.");
+      return;
+    }
+
     try {
       const res = await apiRequest(
         `/attendance/student-stats?studentId=${studentId}&sessionId=${sessionId}&termId=${termId}`,
       );
       if (res.ok) {
         const stats = res.data?.data || {};
-
+        
         const schoolOpenedEl = document.getElementById("schoolOpened");
         const presentEl = document.getElementById("present");
         const absentEl = document.getElementById("absent");
-
+        
         if (schoolOpenedEl) schoolOpenedEl.value = stats.schoolOpened || 0;
         if (presentEl) presentEl.value = stats.present || 0;
         if (absentEl) absentEl.value = stats.absent || 0;
@@ -519,3 +598,38 @@ if (assessmentSession)
   assessmentSession.addEventListener("change", autoFillAttendanceStats);
 if (assessmentTerm)
   assessmentTerm.addEventListener("change", autoFillAttendanceStats);
+// Trigger auto-fill whenever any of the three dropdowns change
+if (assessmentStudent)
+  assessmentStudent.addEventListener("change", autoFillAttendanceStats);
+if (assessmentSession)
+  assessmentSession.addEventListener("change", autoFillAttendanceStats);
+if (assessmentTerm)
+  assessmentTerm.addEventListener("change", autoFillAttendanceStats);
+
+/* =========================================================
+OFFLINE BANNER CONTROLS
+========================================================= */
+function showOfflineBanner() {
+  const banner = document.getElementById('offlineBanner');
+  if (banner) banner.classList.remove('hidden');
+}
+
+function hideOfflineBanner() {
+  const banner = document.getElementById('offlineBanner');
+  if (banner) banner.classList.add('hidden');
+}
+
+/* =========================================================
+LISTEN FOR ONLINE/OFFLINE EVENTS
+========================================================= */
+window.addEventListener('online', () => {
+  console.log(' Back online! Refreshing data...');
+  hideOfflineBanner();
+  loadInitialData();
+  loadAssessments();
+});
+
+window.addEventListener('offline', () => {
+  console.log('📴 Went offline. Using cached data.');
+  showOfflineBanner();
+});

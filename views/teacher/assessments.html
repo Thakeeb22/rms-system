@@ -91,7 +91,9 @@
             <li
               class="rounded hover:bg-blue-500 hover:text-white p-3 transition"
             >
-              <a href="../attendance-scanner.html" class="flex items-center gap-3"
+              <a
+                href="../attendance-scanner.html"
+                class="flex items-center gap-3"
                 ><i class="fa-solid fa-qrcode"></i> Take Attendance (Scan)</a
               >
             </li>
@@ -184,7 +186,9 @@
                 >
               </li>
               <li class="rounded hover:bg-blue-500 hover:text-white p-3">
-                <a href="../attendance-scanner.html" class="flex items-center gap-3"
+                <a
+                  href="../attendance-scanner.html"
+                  class="flex items-center gap-3"
                   ><i class="fa-solid fa-qrcode"></i> Take Attendance (Scan)</a
                 >
               </li>
@@ -205,6 +209,27 @@
       <main
         class="col-span-1 md:col-span-5 grid grid-cols-1 md:grid-cols-4 overflow-y-auto justify-center p-4 gap-4"
       >
+        <!-- Offline Banner -->
+        <div
+          id="offlineBanner"
+          class="hidden bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4 rounded-lg"
+        >
+          <div class="flex items-center">
+            <div class="flex-shrink-0">
+              <i class="fa-solid fa-wifi text-yellow-400 text-xl"></i>
+            </div>
+            <div class="ml-3">
+              <p class="text-sm font-medium text-yellow-800">
+                <i class="fa-solid fa-circle-info mr-1"></i>
+                You are viewing offline data
+              </p>
+              <p class="text-xs text-yellow-700 mt-1">
+                Data will automatically refresh when you reconnect to the
+                internet.
+              </p>
+            </div>
+          </div>
+        </div>
         <!-- Page Header -->
         <div class="col-span-1 md:col-span-4">
           <h1 class="text-3xl font-bold text-gray-800">Student Assessments</h1>
@@ -362,17 +387,20 @@
             </div>
           </div>
 
-                    <!-- Attendance -->
+          <!-- Attendance -->
           <div>
             <h3 class="text-lg font-bold text-gray-800 mb-3">
-              Attendance 
+              Attendance
               <span class="text-xs font-normal text-gray-500 ml-2">
-                <i class="fa-solid fa-info-circle"></i> Auto-calculated from daily records
+                <i class="fa-solid fa-info-circle"></i> Auto-calculated from
+                daily records
               </span>
             </h3>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">School Opened</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >School Opened</label
+                >
                 <input
                   type="number"
                   id="schoolOpened"
@@ -382,7 +410,9 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Present</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Present</label
+                >
                 <input
                   type="number"
                   id="present"
@@ -392,7 +422,9 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Absent</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Absent</label
+                >
                 <input
                   type="number"
                   id="absent"
@@ -604,6 +636,25 @@
     <script src="../admin/js/auth.js"></script>
     <script src="../admin/js/utils.js"></script>
     <script src="../admin/js/guard.js"></script>
+    <script src="../admin/js/offline-db.js"></script>
+    <script src="../admin/js/offline-sync.js"></script>
     <script src="./js/assessments.js"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker
+            .register("../sw.js")
+            .then((registration) => {
+              console.log(
+                "✅ Service Worker registered successfully:",
+                registration.scope,
+              );
+            })
+            .catch((error) => {
+              console.error("❌ Service Worker registration failed:", error);
+            });
+        });
+      }
+    </script>
   </body>
 </html>
