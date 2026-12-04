@@ -1,6 +1,12 @@
 const mongoose = require("mongoose");
 const resultSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: [true, "School ID is required"],
+      index: true,
+    },
     student: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Student",

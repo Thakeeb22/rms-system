@@ -35,8 +35,8 @@
               alt="Edulog Academy logo"
             />
           </div>
-          <h1 class="font-bold text-xl text-blue-500 text-center">
-            Edulog Academy
+          <h1 class="text-2xl font-bold text-gray-800 text-center">
+            <span class="dynamic-school-name">School</span>
           </h1>
           <p class="text-xs text-gray-500 text-center">Teacher Portal</p>
         </div>
@@ -122,7 +122,7 @@
             alt="Edulog logo"
             class="w-12 h-12 md:hidden"
           />
-          <p class="hidden md:block font-semibold">Edulog > Enter Results</p>
+          <p class="hidden md:block font-semibold"> Enter Results</p>
         </div>
         <button
           id="mobileMenuBtn"
@@ -377,162 +377,177 @@
     </div>
 
     <!-- Add/Edit Result Modal -->
+    <!-- Add New Result Modal -->
     <div
       id="resultModal"
-      class="hidden fixed inset-0 z-50 items-center justify-center p-4"
+      class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 items-center justify-center p-4"
     >
-      <div id="resultModalOverlay" class="absolute inset-0 bg-black/40"></div>
       <div
-        class="relative w-full max-w-2xl bg-white rounded-xl shadow-2xl overflow-y-auto max-h-[90vh]"
+        class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"
       >
-        <div
-          class="sticky top-0 z-10 flex items-center justify-between p-5 border-b bg-white"
-        >
-          <div>
-            <h2 id="modalTitle" class="text-xl font-bold text-gray-800">
-              Add New Result
-            </h2>
-            <p class="text-sm text-gray-500">
-              Enter student scores. Total, Grade, and Remark are calculated
-              automatically.
-            </p>
-          </div>
+        <div class="p-6 border-b flex justify-between items-center">
+          <h2 class="text-xl font-bold text-gray-800">Add New Result</h2>
           <button
             id="closeResultModal"
-            class="w-10 h-10 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition"
+            class="text-gray-500 hover:text-gray-700"
           >
-            <i class="fa-solid fa-xmark text-lg"></i>
+            <i class="fa-solid fa-times text-xl"></i>
           </button>
         </div>
 
-        <form id="resultForm" class="p-5 space-y-5" novalidate>
-          <div
-            id="resultFormMessage"
-            class="hidden p-3 rounded-lg text-sm font-medium"
-          ></div>
+        <div class="p-6">
+          <p class="text-sm text-gray-500 mb-4">
+            Enter student scores. Total, Grade, and Remark are calculated
+            automatically.
+          </p>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1"
-                >Class <span class="text-red-500">*</span></label
-              >
-              <select
-                id="resultClass"
-                required
-                class="w-full p-2 bg-gray-50 rounded-lg border border-gray-300 outline-none focus:border-blue-500"
-              ></select>
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1"
-                >Subject <span class="text-red-500">*</span></label
-              >
-              <select
-                id="resultSubject"
-                required
-                class="w-full p-2 bg-gray-50 rounded-lg border border-gray-300 outline-none focus:border-blue-500"
-              ></select>
-            </div>
-          </div>
+          <form id="resultForm">
+            <div
+              id="resultFormMessage"
+              class="hidden mb-4 p-3 rounded-lg text-sm font-medium"
+            ></div>
 
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1"
-              >Student <span class="text-red-500">*</span></label
+            <!-- Dropdowns -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Class *</label
+                >
+                <select
+                  id="resultClass"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="">Select Class</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Subject *</label
+                >
+                <select
+                  id="resultSubject"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="">Select Subject</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Student *</label
+                >
+                <select
+                  id="resultStudent"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="">Select Student</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Scores -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Test 1 (Max 20) *</label
+                >
+                <input
+                  type="number"
+                  id="test1"
+                  min="0"
+                  max="20"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Test 2 (Max 20) *</label
+                >
+                <input
+                  type="number"
+                  id="test2"
+                  min="0"
+                  max="20"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Exam (Max 60) *</label
+                >
+                <input
+                  type="number"
+                  id="exam"
+                  min="0"
+                  max="60"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+            </div>
+
+            <!-- ✅ Auto-Calculated Fields (These IDs were missing!) -->
+            <div
+              class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-gray-50 p-4 rounded-lg"
             >
-            <select
-              id="resultStudent"
-              required
-              class="w-full p-2 bg-gray-50 rounded-lg border border-gray-300 outline-none focus:border-blue-500"
-            >
-              <option value="">Select a class first</option>
-            </select>
-          </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Total</label
+                >
+                <div
+                  id="total"
+                  class="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 font-bold text-blue-600"
+                >
+                  0
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Grade</label
+                >
+                <div
+                  id="grade"
+                  class="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 font-bold text-green-600"
+                >
+                  -
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1"
+                  >Remark</label
+                >
+                <div
+                  id="remark"
+                  class="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 font-bold text-gray-600"
+                >
+                  -
+                </div>
+              </div>
+            </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1"
-                >Test 1 (Max 20) <span class="text-red-500">*</span></label
+            <!-- Buttons -->
+            <div class="flex justify-end gap-3">
+              <button
+                type="button"
+                id="cancelResultBtn"
+                class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
-              <input
-                type="number"
-                id="resultTest1"
-                min="0"
-                max="20"
-                required
-                class="w-full p-2 bg-gray-50 rounded-lg border border-gray-300 outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1"
-                >Test 2 (Max 20) <span class="text-red-500">*</span></label
+                Cancel
+              </button>
+              <button
+                type="submit"
+                id="saveResultBtn"
+                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-              <input
-                type="number"
-                id="resultTest2"
-                min="0"
-                max="20"
-                required
-                class="w-full p-2 bg-gray-50 rounded-lg border border-gray-300 outline-none focus:border-blue-500"
-              />
+                <i class="fa-solid fa-save mr-1"></i> Save Result
+              </button>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1"
-                >Exam (Max 60) <span class="text-red-500">*</span></label
-              >
-              <input
-                type="number"
-                id="resultExam"
-                min="0"
-                max="60"
-                required
-                class="w-full p-2 bg-gray-50 rounded-lg border border-gray-300 outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
-
-          <!-- Live Preview -->
-          <div
-            class="p-4 bg-blue-50 rounded-lg border border-blue-200 grid grid-cols-3 gap-4 text-center"
-          >
-            <div>
-              <p class="text-xs text-blue-600 font-semibold">Total</p>
-              <p id="previewTotal" class="text-2xl font-bold text-blue-700">
-                0
-              </p>
-            </div>
-            <div>
-              <p class="text-xs text-blue-600 font-semibold">Grade</p>
-              <p id="previewGrade" class="text-2xl font-bold text-blue-700">
-                -
-              </p>
-            </div>
-            <div>
-              <p class="text-xs text-blue-600 font-semibold">Remark</p>
-              <p
-                id="previewRemark"
-                class="text-sm font-semibold text-blue-700 mt-1"
-              >
-                -
-              </p>
-            </div>
-          </div>
-
-          <div class="flex justify-end gap-3 pt-4 border-t">
-            <button
-              type="button"
-              id="cancelResultBtn"
-              class="px-5 py-2 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              id="saveResultBtn"
-              class="px-5 py-2 bg-blue-500 text-white rounded-lg font-semibold hover:bg-blue-600 transition disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <i class="fa-solid fa-save mr-1"></i> Save Result
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
     <script src="../admin/js/config.js"></script>
@@ -559,6 +574,13 @@
             });
         });
       }
+    </script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof loadSchoolDetailsDisplay === "function") {
+          loadSchoolDetailsDisplay();
+        }
+      });
     </script>
   </body>
 </html>

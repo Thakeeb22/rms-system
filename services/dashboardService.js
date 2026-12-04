@@ -6,7 +6,7 @@ const Result = require("../models/Result");
 const Session = require("../models/Session");
 const Term = require("../models/Term");
 
-const getDashboardSummary = async () => {
+const getDashboardSummary = async (schoolId) => {
   const [
     totalStudents,
     totalTeachers,
@@ -18,16 +18,17 @@ const getDashboardSummary = async () => {
     publishedResults,
     unpublishedResults,
   ] = await Promise.all([
-    Student.countDocuments(),
-    User.countDocuments({ role: "teacher" }),
-    Class.countDocuments(),
-    Subject.countDocuments(),
-    Result.countDocuments(),
-    Session.countDocuments(),
-    Term.countDocuments(),
-    Result.countDocuments({ published: true }),
-    Result.countDocuments({ published: false }),
+    Student.countDocuments({ schoolId }),
+    User.countDocuments({ role: "teacher", schoolId }),
+    Class.countDocuments({ schoolId }),
+    Subject.countDocuments({ schoolId }),
+    Result.countDocuments({ schoolId }),
+    Session.countDocuments({ schoolId }),
+    Term.countDocuments({ schoolId }),
+    Result.countDocuments({ published: true, schoolId }),
+    Result.countDocuments({ published: false, schoolId }),
   ]);
+
   return {
     totalStudents,
     totalTeachers,
@@ -41,19 +42,17 @@ const getDashboardSummary = async () => {
   };
 };
 
-const getRecentActivties = async () => {
+const getRecentActivties = async (schoolId) => {
   const [latestStudents, latestTeachers, latestResults] = await Promise.all([
-    Student.find()
+    Student.find({ schoolId })
       .select("fullname admissionNumber createdAt")
       .sort({ createdAt: -1 })
       .limit(5),
-
-    User.find({ role: "teacher" })
+    User.find({ role: "teacher", schoolId })
       .select("fullname email createdAt")
       .sort({ createdAt: -1 })
       .limit(5),
-
-    Result.find()
+    Result.find({ schoolId })
       .populate("student", "fullname admissionNumber")
       .populate("subject", "subjectName")
       .populate("class", "className")
@@ -61,6 +60,7 @@ const getRecentActivties = async () => {
       .sort({ createdAt: -1 })
       .limit(5),
   ]);
+
   return {
     latestStudents,
     latestTeachers,

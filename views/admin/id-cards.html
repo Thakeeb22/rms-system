@@ -147,8 +147,8 @@
               alt="Logo"
             />
           </div>
-          <h1 class="font-bold text-xl text-blue-500 text-center">
-            Edulog Academy
+          <h1 class="text-2xl font-bold text-gray-800 text-center">
+            <span class="dynamic-school-name">School</span>
           </h1>
           <p class="text-xs text-gray-500 text-center">Admin Portal</p>
         </div>
@@ -228,8 +228,8 @@
               class="rounded bg-blue-500 transition-all duration-200 p-4 cursor-pointer text-white ease-in-out"
             >
               <a href="./id-cards.html"
-                ><i class="fa-solid fa-qrcode text-current"></i>
-                Generate ID Card</a
+                ><i class="fa-solid fa-qrcode text-current"></i> Generate ID
+                Card</a
               >
             </li>
             <li
@@ -256,12 +256,12 @@
       <header
         class="no-print col-span-1 md:col-span-5 p-3 border-b-2 border-gray-300 flex bg-white justify-between items-center text-blue-500"
       >
-        <p class="hidden md:block font-semibold">Edulog > ID Card Generation</p>
+        <p class="hidden md:block font-semibold"> ID Card Generation</p>
         <button id="mobileMenuBtn" class="md:hidden text-blue-500 p-2 text-xl">
           <i class="fa-solid fa-bars"></i>
         </button>
       </header>
-<!-- Mobile Navigation -->
+      <!-- Mobile Navigation -->
       <div id="mobileMenu" class="hidden md:hidden fixed inset-0 z-50">
         <!-- Overlay -->
         <div id="mobileMenuOverlay" class="absolute inset-0 bg-black/40"></div>
@@ -271,7 +271,9 @@
           class="absolute right-0 top-0 h-full w-72 bg-white shadow-xl p-5 overflow-y-auto"
         >
           <div class="flex items-center justify-between mb-6">
-            <h2 class="text-xl font-bold text-blue-500">Edulog Academy</h2>
+            <h2 class="text-xl font-bold text-center">
+              <span class="dynamic-school-name">School/span>
+            </h2>
 
             <button
               id="closeMobileMenu"
@@ -356,14 +358,15 @@
               <li
                 class="rounded hover:bg-blue-500 hover:text-white p-4 transition"
               >
-                <a href="./attendance-view.html" class="flex items-center gap-3">
+                <a
+                  href="./attendance-view.html"
+                  class="flex items-center gap-3"
+                >
                   <i class="fa-solid fa-clipboard-list"></i>
                   Attendance
                 </a>
               </li>
-              <li
-                class="rounded bg-blue-500 text-white p-4 transition"
-              >
+              <li class="rounded bg-blue-500 text-white p-4 transition">
                 <a href="./id-cards.html" class="flex items-center gap-3">
                   <i class="fa-solid fa-qrcode"></i>
                   Generate ID Card
@@ -447,5 +450,12 @@
     <script src="../admin/js/utils.js"></script>
     <script src="../admin/js/guard.js"></script>
     <script src="./js/id-cards.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof loadSchoolDetailsDisplay === "function") {
+          loadSchoolDetailsDisplay();
+        }
+      });
+    </script>
   </body>
 </html>

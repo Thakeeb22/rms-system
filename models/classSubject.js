@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
 
 const classSubjectSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: [true, "School ID is required"],
+      index: true,
+    },
     class: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Class",
@@ -25,9 +31,6 @@ const classSubjectSchema = new mongoose.Schema(
   },
 );
 
-classSubjectSchema.index(
-  { class: 1, subject: 1 },
-  { unique: true }
-);
+classSubjectSchema.index({ class: 1, subject: 1 }, { unique: true });
 
 module.exports = mongoose.model("ClassSubject", classSubjectSchema);

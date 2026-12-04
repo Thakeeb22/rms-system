@@ -1,11 +1,10 @@
 const express = require("express");
-const {
-  dashboardSummary,
-  recentActivities,
-} = require("../controllers/dashboardController");
-
 const router = express.Router();
+const { dashboardSummary, recentActivities } = require("../controllers/dashboardController");
+const auth = require("../middleware/auth"); 
 
-router.get("/summary", dashboardSummary);
-router.get("/recent-activities", recentActivities)
+// ✅ ADD 'auth' MIDDLEWARE TO THESE ROUTES
+router.get("/summary", auth, dashboardSummary);
+router.get("/recent-activities", auth, recentActivities);
+
 module.exports = router;

@@ -1,10 +1,16 @@
 const mongoose = require("mongoose");
 const sessionSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: [true, "School ID is required"],
+      index: true,
+    },
     sessionName: {
       type: String,
       required: [true, "Session Name is required"],
-      unique: true,
+      
       trim: true,
       uppercase: true,
     },

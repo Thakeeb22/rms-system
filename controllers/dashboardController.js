@@ -5,33 +5,23 @@ const {
 
 const dashboardSummary = async (req, res) => {
   try {
-    const summary = await getDashboardSummary();
-    return res.status(200).json({
-      success: true,
-      ...summary,
-    });
+    // 🔑 Pass schoolId to the service
+    const summary = await getDashboardSummary(req.user.schoolId);
+    return res.status(200).json({ success: true, ...summary });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
 const recentActivities = async (req, res) => {
   try {
-    const activities = await getRecentActivties();
-    return res.status(200).json({
-      success: true,
-      ...activities,
-    });
+    // 🔑 Pass schoolId to the service
+    const activities = await getRecentActivties(req.user.schoolId);
+    return res.status(200).json({ success: true, ...activities });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 

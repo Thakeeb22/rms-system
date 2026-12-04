@@ -138,3 +138,116 @@ async function loadCurrentTermDisplay() {
     termDisplay.textContent = "Not Set";
   }
 }
+/**
+ * Fetches the current school details and updates the UI elements dynamically.
+ */
+async function loadSchoolDetailsDisplay() {
+  try {
+    // Use the global apiRequest function which automatically handles the token
+    if (typeof apiRequest === 'function') {
+      const res = await apiRequest('/admin/school/me');
+      if (res.ok && res.data?.school) {
+        applySchoolName(res.data.school.name);
+      }
+    }
+  } catch (error) {
+    console.error("Failed to load dynamic school name:", error);
+  }
+}
+
+/**
+ * Applies the school name to all relevant elements on the page.
+ */
+function applySchoolName(schoolName) {
+  if (!schoolName) return;
+
+  // 1. Update browser tab title (replaces "Edulog Academy" or "Edulog")
+  document.title = document.title.replace(/School Name/gi, schoolName);
+  
+  // 2. Update ANY element with the class 'dynamic-school-name'
+  document.querySelectorAll('.dynamic-school-name').forEach(el => {
+    el.textContent = schoolName;
+  });
+
+  // 3. Update specific IDs if they exist (for backward compatibility)
+  ['pageSchoolName', 'sidebarSchoolName', 'footerSchoolName'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = schoolName;
+  });
+}
+/**
+ * Checks the school's subscription plan and restricts UI elements accordingly.
+ */
+async function applySubscriptionRestrictions() {
+  try {
+    const res = await apiRequest("/admin/school/me");
+    if (!res.ok) return;
+    
+    const plan = res.data.school.subscriptionPlan || "free";
+    
+    // 1. BLOCK OFFLINE MODE (Service Worker) FOR FREE PLANS
+    if (plan === "free" && "serviceWorker" in navigator) {
+      console.log("ℹ️ Offline mode disabled for Free plan.");
+      // Do NOT register the service worker
+    } else if (plan !== "free" && "serviceWorker" in navigator) {
+      // Register service worker for Basic/Premium
+      navigator.serviceWorker.register("../sw.js").catch(console.error);
+    }
+
+    // 2. HIDE/DISABLE FEATURE BUTTONS BASED ON PLAN
+    const featureMap = {
+      free: {
+        bulkPromotion: false,
+        idCards: false,
+        assessments: false,
+        attendance: false,
+        annualReports: false,
+        analytics: false
+      },
+      basic: {
+        bulkPromotion: true,
+        idCards: true,
+        assessments: true,
+        attendance: true,
+        annualReports: true,
+        analytics: false
+      },
+      premium: {
+        bulkPromotion: true,
+        idCards: true,
+        assessments: true,
+        attendance: true,
+        annualReports: true,
+        analytics: true
+      }
+    };
+
+    const access = featureMap[plan];
+
+    // Hide elements with data-feature="..."
+    Object.keys(access).forEach(feature => {
+      if (!access[feature]) {
+        // Hide navigation links
+        document.querySelectorAll(`[data-feature="${feature}"]`).forEach(el => {
+          el.style.display = "none";
+        });
+        // Disable buttons
+        document.querySelectorAll(`[data-feature-button="${feature}"]`).forEach(el => {
+          el.disabled = true;
+          el.title = "Upgrade to Basic or Premium to unlock this feature";
+          el.classList.add("opacity-50", "cursor-not-allowed");
+        });
+      }
+    });
+
+  } catch (error) {
+    console.error("Failed to apply subscription restrictions:", error);
+  }
+}
+
+// Call this on page load for all admin/teacher pages
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof applySubscriptionRestrictions === "function") {
+    applySubscriptionRestrictions();
+  }
+});

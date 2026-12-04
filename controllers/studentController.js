@@ -21,17 +21,15 @@ const createStudent = async (req, res) => {
       const teacher = await User.findById(req.user.id).populate(
         "assignedClass",
       );
-
-      // Explicitly block Subject Teachers (who have no assignedClass)
       if (!teacher || !teacher.assignedClass) {
         return res.status(403).json({
           success: false,
           message: "Access denied. Only Class Teachers can add students.",
         });
       }
-
       classId = teacher.assignedClass._id.toString();
     }
+
     if (
       !admissionNumber ||
       !fullname ||
@@ -41,35 +39,44 @@ const createStudent = async (req, res) => {
       !guardianPhone ||
       !classId
     ) {
-      return res.status(400).json({
-        success: false,
-        message: "All fields are required.",
-      });
+      return res
+        .status(400)
+        .json({ success: false, message: "All fields are required." });
     }
+
     if (!mongoose.Types.ObjectId.isValid(classId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid Class ID.",
-      });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid Class ID." });
     }
-    const classData = await Class.findById(classId);
+
+    // 🔑 TENANT ISOLATION: Ensure the class belongs to the user's school
+    const classData = await Class.findOne({
+      _id: classId,
+      schoolId: req.user.schoolId,
+    });
     if (!classData) {
-      return res.status(404).json({
-        success: false,
-        message: "Class not found",
-      });
+      return res
+        .status(404)
+        .json({ success: false, message: "Class not found or access denied." });
     }
+
+    // 🔑 TENANT ISOLATION: Check for duplicates ONLY within the same school
     const existingStudent = await Student.findOne({
+      schoolId: req.user.schoolId,
       admissionNumber: admissionNumber.trim().toUpperCase(),
     });
     if (existingStudent) {
-      return res.status(409).json({
-        success: false,
-        message: "Admission number already exists.",
-      });
+      return res
+        .status(409)
+        .json({
+          success: false,
+          message: "Admission number already exists in your school.",
+        });
     }
 
     const student = await Student.create({
+      schoolId: req.user.schoolId, // 🔑 CRITICAL: Assign student to the school
       admissionNumber: admissionNumber.trim().toUpperCase(),
       fullname: fullname.trim(),
       guardianName: guardianName.trim(),
@@ -79,6 +86,7 @@ const createStudent = async (req, res) => {
       class: classId,
       photo: photo || "",
     });
+
     await student.populate("class", "className");
     return res.status(201).json({
       success: true,
@@ -98,48 +106,59 @@ const createStudent = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error." });
   }
 };
 
 const getAllStudents = async (req, res) => {
   try {
-    const query = {};
+    // 🔑 TENANT ISOLATION: Base query ALWAYS filters by schoolId
+    const query = { schoolId: req.user.schoolId };
 
-    // 🔒 SECURITY: If teacher, only fetch students from classes they are authorized to see
     if (req.user.role === "teacher") {
-      const teacher = await User.findById(req.user.id).populate(
-        "assignedClass",
-      );
-
+      const teacher = await User.findById(req.user.id).populate("assignedClass");
+      const allowedClassIds = new Set(); // ✅ Use a Set to prevent duplicates
+      
+      // 1. Add Class Teacher's class
       if (teacher && teacher.assignedClass) {
-        // Class Teacher: only see their assigned homeroom class
-        query.class = teacher.assignedClass._id;
-      } else {
-        // Subject Teacher: see students in classes they teach
-        const assignments = await ClassSubject.find({
-          subjectTeacher: req.user.id,
-        }).select("class");
-        const classIds = assignments.map((a) => a.class);
+        allowedClassIds.add(teacher.assignedClass._id.toString());
+      }
+      
+      // 2. Add all Subject Teacher assignments
+      const assignments = await ClassSubject.find({
+        subjectTeacher: req.user.id,
+      }).select("class");
+      
+      assignments.forEach((a) => {
+        if (a.class) {
+          allowedClassIds.add(a.class.toString());
+        }
+      });
+      
+      const uniqueAllowedClassIds = Array.from(allowedClassIds);
 
-        if (classIds.length > 0) {
-          query.class = { $in: classIds };
+      if (req.query.classId) {
+        // 3. If frontend requests a specific class, verify the teacher has access to it
+        if (!uniqueAllowedClassIds.includes(req.query.classId)) {
+          return res.status(403).json({ 
+            success: false, 
+            message: "Access denied. You are not assigned to this class." 
+          });
+        }
+        query.class = req.query.classId; 
+      } else {
+        // 4. If no specific class is requested, show students from ALL allowed classes
+        if (uniqueAllowedClassIds.length > 0) {
+          query.class = { $in: uniqueAllowedClassIds };
         } else {
-          // Subject teacher with no class assignments yet
-          return res.status(200).json({
-            success: true,
-            count: 0,
-            stats: {
-              total: 0,
-              active: 0,
-              graduated: 0,
-              transferred: 0,
-              inactive: 0,
-            },
-            students: [],
+          // Teacher has no classes assigned at all
+          return res.status(200).json({ 
+            success: true, 
+            count: 0, 
+            stats: { total: 0, active: 0, graduated: 0, transferred: 0, inactive: 0 }, 
+            students: [] 
           });
         }
       }
@@ -162,9 +181,7 @@ const getAllStudents = async (req, res) => {
     const total = students.length;
     const active = students.filter((s) => s.status === "Active").length;
     const graduated = students.filter((s) => s.status === "Graduated").length;
-    const transferred = students.filter(
-      (s) => s.status === "Transferred",
-    ).length;
+    const transferred = students.filter((s) => s.status === "Transferred").length;
     const inactive = students.filter((s) => !s.isActive).length;
 
     return res.status(200).json({
@@ -175,42 +192,37 @@ const getAllStudents = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res.status(500).json({ success: false, message: "Internal Server Error." });
   }
 };
-
 const getStudentById = async (req, res) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid Student ID.",
-      });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid Student ID." });
     }
 
-    const student = await Student.findById(id)
+    // 🔑 TENANT ISOLATION: Find student ONLY if they belong to this school
+    const student = await Student.findOne({
+      _id: id,
+      schoolId: req.user.schoolId,
+    })
       .select("-__v")
       .populate("class", "className");
 
     if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Student not found.",
-      });
+      return res
+        .status(404)
+        .json({ success: false, message: "Student not found." });
     }
 
-    // 🔒 SECURITY: If teacher, ensure they are authorized to view this student
     if (req.user.role === "teacher") {
       const teacher = await User.findById(req.user.id).populate(
         "assignedClass",
       );
       let isAuthorized = false;
-
-      // 1. Check if they are the Class Teacher for this student's class
       if (
         teacher &&
         teacher.assignedClass &&
@@ -218,65 +230,69 @@ const getStudentById = async (req, res) => {
       ) {
         isAuthorized = true;
       } else {
-        // 2. Check if they are a Subject Teacher for this student's class
         const assignment = await ClassSubject.findOne({
           class: student.class._id,
           subjectTeacher: req.user.id,
         });
-        if (assignment) {
-          isAuthorized = true;
-        }
+        if (assignment) isAuthorized = true;
       }
-
       if (!isAuthorized) {
-        return res.status(403).json({
-          success: false,
-          message: "Access denied. You are not assigned to this class.",
-        });
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message: "Access denied. You are not assigned to this class.",
+          });
       }
     }
 
-    return res.status(200).json({
-      success: true,
-      student,
-    });
+    return res.status(200).json({ success: true, student });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error." });
   }
 };
+
 const updateStudent = async (req, res) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid Student ID.",
-      });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid Student ID." });
     }
-    const student = await Student.findById(id);
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Student not found.",
-      });
-    }
-if (req.user.role === "teacher") {
-  const teacher = await User.findById(req.user.id).populate("assignedClass");
-  if (
-    !teacher || 
-    !teacher.assignedClass || 
-    teacher.assignedClass._id.toString() !== student.class.toString()
-  ) {
-    return res.status(403).json({
-      success: false,
-      message: "Access denied. You can only edit students in your assigned class.",
+
+    // 🔑 TENANT ISOLATION
+    const student = await Student.findOne({
+      _id: id,
+      schoolId: req.user.schoolId,
     });
-  }
-}
+    if (!student) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Student not found." });
+    }
+
+    if (req.user.role === "teacher") {
+      const teacher = await User.findById(req.user.id).populate(
+        "assignedClass",
+      );
+      if (
+        !teacher ||
+        !teacher.assignedClass ||
+        teacher.assignedClass._id.toString() !== student.class.toString()
+      ) {
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message:
+              "Access denied. You can only edit students in your assigned class.",
+          });
+      }
+    }
 
     const {
       admissionNumber,
@@ -288,56 +304,52 @@ if (req.user.role === "teacher") {
       classId,
       photo,
     } = req.body;
+
     if (admissionNumber) {
       const existingStudent = await Student.findOne({
+        schoolId: req.user.schoolId, // 🔑 TENANT ISOLATION
         admissionNumber: admissionNumber.trim().toUpperCase(),
         _id: { $ne: id },
       });
       if (existingStudent) {
-        return res.status(409).json({
-          success: false,
-          message: "Admission number already exists.",
-        });
+        return res
+          .status(409)
+          .json({
+            success: false,
+            message: "Admission number already exists.",
+          });
       }
       student.admissionNumber = admissionNumber.trim().toUpperCase();
     }
-    if (fullname) {
-      student.fullname = fullname.trim();
-    }
-    if (guardianName) {
-      student.guardianName = guardianName.trim();
-    }
-    if (gender) {
-      student.gender = gender.trim();
-    }
-    if (dateOfBirth) {
-      student.dateOfBirth = dateOfBirth;
-    }
-    if (guardianPhone) {
-      student.guardianPhone = guardianPhone.trim();
-    }
+    if (fullname) student.fullname = fullname.trim();
+    if (guardianName) student.guardianName = guardianName.trim();
+    if (gender) student.gender = gender.trim();
+    if (dateOfBirth) student.dateOfBirth = dateOfBirth;
+    if (guardianPhone) student.guardianPhone = guardianPhone.trim();
+
     if (classId) {
       if (!mongoose.Types.ObjectId.isValid(classId)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid Class ID.",
-        });
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid Class ID." });
       }
-      const classData = await Class.findById(classId);
+      // 🔑 TENANT ISOLATION
+      const classData = await Class.findOne({
+        _id: classId,
+        schoolId: req.user.schoolId,
+      });
       if (!classData) {
-        return res.status(404).json({
-          success: false,
-          message: "Class not found",
-        });
+        return res
+          .status(404)
+          .json({ success: false, message: "Class not found." });
       }
       student.class = classId;
     }
-    if (photo !== undefined) {
-      student.photo = photo;
-    }
+    if (photo !== undefined) student.photo = photo;
 
     await student.save();
     await student.populate("class", "className");
+
     return res.status(200).json({
       success: true,
       message: "Student updated successfully",
@@ -355,35 +367,42 @@ if (req.user.role === "teacher") {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error." });
   }
 };
 
 const graduateStudent = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid student ID.",
-      });
-    }
-    const student = await Student.findById(id);
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Student not found.",
-      });
-    }
-    if (student.status === "Graduated") {
-      return res.status(400).json({
-        success: false,
-        message: "Student is already graduated.",
-      });
-    }
+    if (!mongoose.Types.ObjectId.isValid(id))
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid student ID." });
+
+    // 🔑 TENANT ISOLATION
+    const student = await Student.findOne({
+      _id: id,
+      schoolId: req.user.schoolId,
+    });
+    if (!student)
+      return res
+        .status(404)
+        .json({ success: false, message: "Student not found." });
+
+    if (student.status === "Graduated")
+      return res
+        .status(400)
+        .json({ success: false, message: "Student is already graduated." });
+    if (student.status === "Transferred")
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "Transferred students cannot be graduated.",
+        });
+
     if (req.user.role === "teacher") {
       const teacher = await User.findById(req.user.id).populate(
         "assignedClass",
@@ -393,22 +412,16 @@ const graduateStudent = async (req, res) => {
         !teacher.assignedClass ||
         teacher.assignedClass._id.toString() !== student.class._id.toString()
       ) {
-        return res.status(403).json({
-          success: false,
-          message:
-            "Access denied. You can only graduate/transfer students in your assigned class.",
-        });
+        return res
+          .status(403)
+          .json({ success: false, message: "Access denied." });
       }
     }
-    if (student.status === "Transferred") {
-      return res.status(400).json({
-        success: false,
-        message: "Transferred students cannot be graduated.",
-      });
-    }
+
     student.status = "Graduated";
     student.isActive = false;
     await student.save();
+
     return res.status(200).json({
       success: true,
       message: "Student graduated successfully",
@@ -422,29 +435,29 @@ const graduateStudent = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error." });
   }
 };
 
 const transferStudent = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid Student ID.",
-      });
-    }
-    const student = await Student.findById(id);
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Student not found.",
-      });
-    }
+    if (!mongoose.Types.ObjectId.isValid(id))
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid Student ID." });
+
+    // 🔑 TENANT ISOLATION
+    const student = await Student.findOne({
+      _id: id,
+      schoolId: req.user.schoolId,
+    });
+    if (!student)
+      return res
+        .status(404)
+        .json({ success: false, message: "Student not found." });
 
     if (req.user.role === "teacher") {
       const teacher = await User.findById(req.user.id).populate(
@@ -455,28 +468,28 @@ const transferStudent = async (req, res) => {
         !teacher.assignedClass ||
         teacher.assignedClass._id.toString() !== student.class._id.toString()
       ) {
-        return res.status(403).json({
-          success: false,
-          message:
-            "Access denied. You can only graduate/transfer students in your assigned class.",
-        });
+        return res
+          .status(403)
+          .json({ success: false, message: "Access denied." });
       }
     }
-    if (student.status === "Transferred") {
-      return res.status(400).json({
-        success: false,
-        message: "Student is already transferred",
-      });
-    }
-    if (student.status === "Graduated") {
-      return res.status(400).json({
-        success: false,
-        message: "Graduated students cannot be transferred",
-      });
-    }
+
+    if (student.status === "Transferred")
+      return res
+        .status(400)
+        .json({ success: false, message: "Student is already transferred" });
+    if (student.status === "Graduated")
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "Graduated students cannot be transferred",
+        });
+
     student.status = "Transferred";
     student.isActive = false;
     await student.save();
+
     return res.status(200).json({
       success: true,
       message: "Student transferred successfully",
@@ -490,37 +503,37 @@ const transferStudent = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error." });
   }
 };
 
 const deactivateStudent = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid Student ID.",
-      });
-    }
-    const student = await Student.findById(id);
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Student not found.",
-      });
-    }
-    if (!student.isActive) {
-      return res.status(400).json({
-        success: false,
-        message: "Student is already deactivated.",
-      });
-    }
+    if (!mongoose.Types.ObjectId.isValid(id))
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid Student ID." });
+
+    // 🔑 TENANT ISOLATION
+    const student = await Student.findOne({
+      _id: id,
+      schoolId: req.user.schoolId,
+    });
+    if (!student)
+      return res
+        .status(404)
+        .json({ success: false, message: "Student not found." });
+    if (!student.isActive)
+      return res
+        .status(400)
+        .json({ success: false, message: "Student is already deactivated." });
+
     student.isActive = false;
     await student.save();
+
     return res.status(200).json({
       success: true,
       message: "Student deactivated successfully.",
@@ -533,38 +546,38 @@ const deactivateStudent = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error." });
   }
 };
 
 const activateStudent = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid Student ID.",
-      });
-    }
-    const student = await Student.findById(id);
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Student not found.",
-      });
-    }
-    if (student.isActive && student.status === "Active") {
-      return res.status(400).json({
-        success: false,
-        message: "Student is already active.",
-      });
-    }
+    if (!mongoose.Types.ObjectId.isValid(id))
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid Student ID." });
+
+    // 🔑 TENANT ISOLATION
+    const student = await Student.findOne({
+      _id: id,
+      schoolId: req.user.schoolId,
+    });
+    if (!student)
+      return res
+        .status(404)
+        .json({ success: false, message: "Student not found." });
+    if (student.isActive && student.status === "Active")
+      return res
+        .status(400)
+        .json({ success: false, message: "Student is already active." });
+
     student.isActive = true;
     student.status = "Active";
     await student.save();
+
     return res.status(200).json({
       success: true,
       message: "Student activated successfully.",
@@ -577,10 +590,9 @@ const activateStudent = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error." });
   }
 };
 
@@ -589,25 +601,29 @@ const promoteStudent = async (req, res) => {
     const { id } = req.params;
     const { nextClassId } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !nextClassId ||
+      !mongoose.Types.ObjectId.isValid(nextClassId)
+    ) {
       return res
         .status(400)
-        .json({ success: false, message: "Invalid Student ID." });
-    }
-    if (!nextClassId || !mongoose.Types.ObjectId.isValid(nextClassId)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Valid Next Class ID is required." });
+        .json({
+          success: false,
+          message: "Valid Student ID and Next Class ID are required.",
+        });
     }
 
-    const student = await Student.findById(id).populate("class", "className");
-    if (!student) {
+    // 🔑 TENANT ISOLATION
+    const student = await Student.findOne({
+      _id: id,
+      schoolId: req.user.schoolId,
+    }).populate("class", "className");
+    if (!student)
       return res
         .status(404)
         .json({ success: false, message: "Student not found." });
-    }
 
-    // 🔒 SECURITY: If teacher, ensure they are the class teacher of the student's CURRENT class
     if (req.user.role === "teacher") {
       const teacher = await User.findById(req.user.id).populate(
         "assignedClass",
@@ -617,34 +633,35 @@ const promoteStudent = async (req, res) => {
         !teacher.assignedClass ||
         teacher.assignedClass._id.toString() !== student.class._id.toString()
       ) {
-        return res.status(403).json({
-          success: false,
-          message:
-            "Access denied. You can only promote students in your assigned class.",
-        });
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message:
+              "Access denied. You can only promote students in your assigned class.",
+          });
       }
     }
 
-    if (student.status === "Graduated") {
+    if (student.status === "Graduated" || student.status === "Transferred") {
       return res
         .status(400)
-        .json({ success: false, message: "Student is already graduated." });
-    }
-    if (student.status === "Transferred") {
-      return res.status(400).json({
-        success: false,
-        message: "Transferred students cannot be promoted.",
-      });
+        .json({
+          success: false,
+          message: "Graduated/Transferred students cannot be promoted.",
+        });
     }
 
-    const nextClass = await Class.findById(nextClassId);
-    if (!nextClass) {
+    // 🔑 TENANT ISOLATION
+    const nextClass = await Class.findOne({
+      _id: nextClassId,
+      schoolId: req.user.schoolId,
+    });
+    if (!nextClass)
       return res
         .status(404)
         .json({ success: false, message: "Next class not found." });
-    }
 
-    // Update student details
     student.class = nextClassId;
     student.status = "Active";
     student.isActive = true;
@@ -673,12 +690,13 @@ const promoteStudent = async (req, res) => {
 const bulkPromoteStudents = async (req, res) => {
   try {
     const { studentIds, nextClassId } = req.body;
-
     if (!Array.isArray(studentIds) || studentIds.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Please select at least one student.",
-      });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "Please select at least one student.",
+        });
     }
     if (!nextClassId || !mongoose.Types.ObjectId.isValid(nextClassId)) {
       return res
@@ -686,39 +704,46 @@ const bulkPromoteStudents = async (req, res) => {
         .json({ success: false, message: "Valid Next Class ID is required." });
     }
 
-    const nextClass = await Class.findById(nextClassId);
-    if (!nextClass) {
+    // 🔑 TENANT ISOLATION
+    const nextClass = await Class.findOne({
+      _id: nextClassId,
+      schoolId: req.user.schoolId,
+    });
+    if (!nextClass)
       return res
         .status(404)
         .json({ success: false, message: "Next class not found." });
-    }
 
-    // 🔒 SECURITY: If teacher, ensure all selected students belong to their class
     if (req.user.role === "teacher") {
       const teacher = await User.findById(req.user.id).populate(
         "assignedClass",
       );
-      if (!teacher || !teacher.assignedClass) {
+      if (!teacher || !teacher.assignedClass)
         return res
           .status(403)
           .json({ success: false, message: "Access denied." });
-      }
 
-      const students = await Student.find({ _id: { $in: studentIds } });
+      // 🔑 TENANT ISOLATION: Ensure all selected students belong to this school AND the teacher's class
+      const students = await Student.find({
+        _id: { $in: studentIds },
+        schoolId: req.user.schoolId,
+      });
       const unauthorized = students.some(
         (s) => s.class.toString() !== teacher.assignedClass._id.toString(),
       );
       if (unauthorized) {
-        return res.status(403).json({
-          success: false,
-          message: "You can only promote students in your assigned class.",
-        });
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message: "You can only promote students in your assigned class.",
+          });
       }
     }
 
-    // Perform bulk update
+    // 🔑 TENANT ISOLATION: Bulk update ONLY within this school
     const result = await Student.updateMany(
-      { _id: { $in: studentIds } },
+      { _id: { $in: studentIds }, schoolId: req.user.schoolId },
       { $set: { class: nextClassId, status: "Active", isActive: true } },
     );
 

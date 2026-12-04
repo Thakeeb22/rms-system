@@ -1,4 +1,4 @@
-const mongoose = require("mongoose")
+const mongoose = require("mongoose");
 const Attendance = require("../models/Attendance");
 const Student = require("../models/Student");
 const Session = require("../models/Session");
@@ -6,12 +6,11 @@ const Term = require("../models/Term");
 const { getLateCutoffDate } = require("../config/attendanceConfig");
 
 // ==========================================
-// HELPER: Get Current Active Session & Term
+// HELPER: Get Current Active Session & Term (Tenant Aware)
 // ==========================================
-const getCurrentSessionAndTerm = async () => {
-  // ✅ FIXED: Changed 'isActive' to 'isCurrent' to match your Session.js and Term.js schemas
-  const session = await Session.findOne({ isCurrent: true });
-  const term = await Term.findOne({ isCurrent: true });
+const getCurrentSessionAndTerm = async (schoolId) => {
+  const session = await Session.findOne({ isCurrent: true, schoolId });
+  const term = await Term.findOne({ isCurrent: true, schoolId });
   return { session, term };
 };
 
@@ -21,92 +20,98 @@ const getCurrentSessionAndTerm = async () => {
 exports.scanQR = async (req, res) => {
   try {
     const { qrToken, studentId, offlineId } = req.body;
-
     let student;
+
+    // 🔑 TENANT ISOLATION: Find student ONLY within this school
     if (qrToken) {
-      student = await Student.findOne({ qrToken }).populate(
-        "class",
-        "className",
-      );
+      student = await Student.findOne({
+        qrToken,
+        schoolId: req.user.schoolId,
+      }).populate("class", "className");
     } else if (studentId) {
-      student = await Student.findById(studentId).populate(
-        "class",
-        "className",
-      );
+      student = await Student.findOne({
+        _id: studentId,
+        schoolId: req.user.schoolId,
+      }).populate("class", "className");
     }
 
-    if (!student) {
+    if (!student)
       return res
         .status(404)
         .json({ success: false, message: "Student not found." });
-    }
+    if (!student.class)
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "Student is not assigned to a class.",
+        });
 
-    if (!student.class) {
-      return res.status(400).json({
-        success: false,
-        message: "Student is not assigned to a class.",
-      });
-    }
-
-    // 2. Get Context (Session/Term)
-    const { session, term } = await getCurrentSessionAndTerm();
+    // 2. Get Context (Session/Term) - Pass schoolId
+    const { session, term } = await getCurrentSessionAndTerm(req.user.schoolId);
     if (!session || !term) {
-      return res.status(500).json({
-        success: false,
-        message: "No active session or term configured.",
-      });
+      return res
+        .status(500)
+        .json({
+          success: false,
+          message: "No active session or term configured.",
+        });
     }
 
-    // 3. Normalize Date to Start of Day (00:00:00) for accurate daily tracking
     const today = new Date();
     const startOfDay = new Date(today.setHours(0, 0, 0, 0));
 
-    // 4. Check for Existing Record (Duplicate Protection)
-    // If offlineId is provided, check that first for idempotency
     if (offlineId) {
-      const existingById = await Attendance.findOne({ offlineId });
+      // 🔑 TENANT ISOLATION
+      const existingById = await Attendance.findOne({
+        offlineId,
+        schoolId: req.user.schoolId,
+      });
       if (existingById) {
-        return res.status(200).json({
-          success: true,
-          message: "Already recorded (Synced).",
-          data: existingById,
-        });
+        return res
+          .status(200)
+          .json({
+            success: true,
+            message: "Already recorded (Synced).",
+            data: existingById,
+          });
       }
     }
 
+    // 🔑 TENANT ISOLATION
     const existingToday = await Attendance.findOne({
       student: student._id,
       date: startOfDay,
+      schoolId: req.user.schoolId,
     });
-
     if (existingToday) {
-      return res.status(200).json({
-        success: true,
-        message: "Student already checked in today.",
-        data: existingToday,
-      });
+      return res
+        .status(200)
+        .json({
+          success: true,
+          message: "Student already checked in today.",
+          data: existingToday,
+        });
     }
 
-    // 5. Determine Status (Present vs Late)
     const checkInTime = new Date();
     const cutoffTime = getLateCutoffDate(today);
     const status = checkInTime > cutoffTime ? "Late" : "Present";
 
-    // 6. Create Attendance Record (Historical Snapshot)
     const attendanceRecord = await Attendance.create({
+      schoolId: req.user.schoolId, // 🔑 CRITICAL: Assign attendance to the school
       student: student._id,
-      class: student.class._id, // Snapshots the class ID at this exact moment
+      class: student.class._id,
       session: session._id,
       term: term._id,
       date: startOfDay,
       checkInTime,
       status,
       method: "QR",
-      recordedBy: req.user.id, // Comes from your JWT auth middleware
+      recordedBy: req.user.id,
       offlineId: offlineId || undefined,
     });
 
-    // 7. Return minimal UI data
     res.status(201).json({
       success: true,
       message: "Attendance recorded successfully.",
@@ -119,7 +124,6 @@ exports.scanQR = async (req, res) => {
       },
     });
   } catch (error) {
-    // Handle MongoDB Duplicate Key Error (Race condition protection)
     if (error.code === 11000) {
       return res
         .status(200)
@@ -136,25 +140,28 @@ exports.scanQR = async (req, res) => {
 exports.getMyClassAttendance = async (req, res) => {
   try {
     const { date, classId } = req.query;
-
-    // Normalize requested date
     const requestedDate = date
       ? new Date(new Date(date).setHours(0, 0, 0, 0))
       : new Date(new Date().setHours(0, 0, 0, 0));
 
-    // TODO: Add middleware/logic here to verify req.user is assigned to classId.
-    // For now, we assume the frontend only requests classes the teacher is allowed to see.
-
-    const attendanceRecords = await Attendance.find({
+    //  TENANT ISOLATION: Base query ALWAYS filters by schoolId
+    const query = {
       class: classId,
       date: requestedDate,
-    }).populate("student", "fullname admissionNumber photo");
+      schoolId: req.user.schoolId,
+    };
 
-    res.status(200).json({
-      success: true,
-      count: attendanceRecords.length,
-      data: attendanceRecords,
-    });
+    const attendanceRecords = await Attendance.find(query).populate(
+      "student",
+      "fullname admissionNumber photo",
+    );
+    res
+      .status(200)
+      .json({
+        success: true,
+        count: attendanceRecords.length,
+        data: attendanceRecords,
+      });
   } catch (error) {
     console.error("Get Class Attendance Error:", error);
     res.status(500).json({ success: false, message: "Internal Server Error." });
@@ -171,19 +178,22 @@ exports.getAllAttendance = async (req, res) => {
       ? new Date(new Date(date).setHours(0, 0, 0, 0))
       : new Date(new Date().setHours(0, 0, 0, 0));
 
-    const query = { date: requestedDate };
+    // 🔑 TENANT ISOLATION: Base query ALWAYS filters by schoolId
+    const query = { date: requestedDate, schoolId: req.user.schoolId };
     if (classId) query.class = classId;
 
     const attendanceRecords = await Attendance.find(query)
       .populate("student", "fullname admissionNumber photo")
       .populate("class", "className")
-      .sort({ checkInTime: -1 }); // Newest scans first
+      .sort({ checkInTime: -1 });
 
-    res.status(200).json({
-      success: true,
-      count: attendanceRecords.length,
-      data: attendanceRecords,
-    });
+    res
+      .status(200)
+      .json({
+        success: true,
+        count: attendanceRecords.length,
+        data: attendanceRecords,
+      });
   } catch (error) {
     console.error("Get All Attendance Error:", error);
     res.status(500).json({ success: false, message: "Internal Server Error." });
@@ -197,16 +207,16 @@ exports.updateAttendance = async (req, res) => {
   try {
     const { status } = req.body;
     const validStatuses = ["Present", "Late", "Absent", "Excused"];
-
     if (!status || !validStatuses.includes(status)) {
       return res
         .status(400)
         .json({ success: false, message: "Invalid status." });
     }
 
-    const record = await Attendance.findByIdAndUpdate(
-      req.params.id,
-      { status, method: "MANUAL" }, // Mark as manually corrected
+    // 🔑 TENANT ISOLATION: Find and update ONLY within this school
+    const record = await Attendance.findOneAndUpdate(
+      { _id: req.params.id, schoolId: req.user.schoolId },
+      { status, method: "MANUAL" },
       { new: true, runValidators: true },
     );
 
@@ -224,37 +234,38 @@ exports.updateAttendance = async (req, res) => {
     res.status(500).json({ success: false, message: "Internal Server Error." });
   }
 };
+
 // ==========================================
 // 5. GET STUDENT ATTENDANCE STATS (For Assessments)
 // ==========================================
 exports.getStudentAttendanceStats = async (req, res) => {
   try {
     const { studentId, sessionId, termId } = req.query;
-
     if (!studentId || !sessionId || !termId) {
-      return res.status(400).json({
-        success: false,
-        message: "studentId, sessionId, and termId are required.",
-      });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "studentId, sessionId, and termId are required.",
+        });
     }
 
-    // Aggregate attendance records for this specific student, session, and term
+    //  TENANT ISOLATION: Add schoolId to the $match stage
     const stats = await Attendance.aggregate([
       {
         $match: {
           student: new mongoose.Types.ObjectId(studentId),
           session: new mongoose.Types.ObjectId(sessionId),
           term: new mongoose.Types.ObjectId(termId),
+          schoolId: req.user.schoolId, // 🔑 CRITICAL: Isolate aggregation by school
         },
       },
       {
         $group: {
           _id: null,
-          schoolOpened: { $sum: 1 }, // Every record is a day the school opened
+          schoolOpened: { $sum: 1 },
           present: {
-            $sum: {
-              $cond: [{ $in: ["$status", ["Present", "Late"]] }, 1, 0],
-            },
+            $sum: { $cond: [{ $in: ["$status", ["Present", "Late"]] }, 1, 0] },
           },
           absent: {
             $sum: {
@@ -266,11 +277,7 @@ exports.getStudentAttendanceStats = async (req, res) => {
     ]);
 
     const result = stats[0] || { schoolOpened: 0, present: 0, absent: 0 };
-
-    res.status(200).json({
-      success: true,
-      data: result,
-    });
+    res.status(200).json({ success: true, data: result });
   } catch (error) {
     console.error("Get Student Attendance Stats Error:", error);
     res.status(500).json({ success: false, message: "Internal Server Error." });

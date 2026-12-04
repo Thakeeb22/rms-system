@@ -43,7 +43,9 @@
             />
           </div>
 
-          <h1 class="font-bold text-2xl text-blue-500">Edulog Academy</h1>
+          <h1 class="text-2xl font-bold text-gray-800 text-center">
+            <span class="dynamic-school-name">School</span>
+          </h1>
 
           <p>Result Management System</p>
         </div>
@@ -123,8 +125,8 @@
               class="rounded hover:bg-blue-500 transition-all duration-200 p-4 cursor-pointer hover:text-white ease-in-out"
             >
               <a href="./id-cards.html"
-                ><i class="fa-solid fa-qrcode text-current"></i>
-                Generate ID Card</a
+                ><i class="fa-solid fa-qrcode text-current"></i> Generate ID
+                Card</a
               >
             </li>
             <li
@@ -134,6 +136,18 @@
                 ><i class="fa-solid fa-chart-column text-current"></i>
                 Reports</a
               >
+            </li>
+            <li
+              data-feature="analytics"
+              class="rounded hover:bg-blue-500 hover:text-white p-3 transition"
+            >
+              <a href="./analytics.html" class="flex items-center gap-3">
+                <i class="fa-solid fa-chart-pie"></i> Analytics
+                <span
+                  class="ml-auto text-[10px] bg-purple-500 text-white px-2 py-0.5 rounded-full"
+                  >PRO</span
+                >
+              </a>
             </li>
           </ul>
         </nav>
@@ -159,7 +173,7 @@
           class="w-20 h-20 md:hidden"
         />
 
-        <p class="hidden md:block">Edulog > Results Management</p>
+        <p class="hidden md:block">Results Management</p>
 
         <div class="relative">
           <i
@@ -197,7 +211,9 @@
           class="absolute right-0 top-0 h-full w-72 bg-white shadow-xl p-5 overflow-y-auto"
         >
           <div class="flex items-center justify-between mb-6">
-            <h2 class="text-xl font-bold text-blue-500">Edulog Academy</h2>
+            <h2 class="text-2xl font-bold text-gray-800 text-center">
+              <span class="dynamic-school-name">School</span>
+            </h2>
 
             <button
               id="closeMobileMenu"
@@ -281,7 +297,10 @@
               <li
                 class="rounded hover:bg-blue-500 hover:text-white p-4 transition"
               >
-                <a href="./attendance-view.html" class="flex items-center gap-3">
+                <a
+                  href="./attendance-view.html"
+                  class="flex items-center gap-3"
+                >
                   <i class="fa-solid fa-clipboard-list"></i>
                   Attendance
                 </a>
@@ -295,12 +314,22 @@
                 </a>
               </li>
 
-              <li
-                class="rounded bg-blue-500 text-white p-4 transition"
-              >
+              <li class="rounded bg-blue-500 text-white p-4 transition">
                 <a href="./results.html" class="flex items-center gap-3">
                   <i class="fa-solid fa-chart-column"></i>
                   Reports
+                </a>
+              </li>
+              <li
+                data-feature="analytics"
+                class="rounded hover:bg-blue-500 hover:text-white p-3 transition"
+              >
+                <a href="./analytics.html" class="flex items-center gap-3">
+                  <i class="fa-solid fa-chart-pie"></i> Analytics
+                  <span
+                    class="ml-auto text-[10px] bg-purple-500 text-white px-2 py-0.5 rounded-full"
+                    >PRO</span
+                  >
                 </a>
               </li>
             </ul>
@@ -695,6 +724,13 @@
             });
         });
       }
+    </script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof loadSchoolDetailsDisplay === "function") {
+          loadSchoolDetailsDisplay();
+        }
+      });
     </script>
   </body>
 </html>

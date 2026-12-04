@@ -4,9 +4,10 @@ const auth = require("../middleware/auth");
 const isAdmin = require("../middleware/isAdmin");
 const isTeacher = require("../middleware/isTeacher");
 const isAdminOrTeacher = require("../middleware/isAdminorTeacher");
+const { requirePlan } = require("../middleware/checkSubscription");
 
 const { login, changePassword } = require("../controllers/authController");
-
+const { getAnalytics} = require("../controllers/analyticsController")
 const {
   createTeacher,
   getAllTeachers,
@@ -93,7 +94,7 @@ const {
   deleteAssessment,
 } = require("../controllers/studentAssessmentController");
 
-const {getStudentsForIdCards} = require("../controllers/idCardController")
+const { getStudentsForIdCards } = require("../controllers/idCardController");
 
 router.get("/dashboard", auth, isAdmin, (req, res) => {
   res.status(200).json({
@@ -182,6 +183,7 @@ router.post(
   "/students/bulk-promote",
   auth,
   isAdminOrTeacher,
+  requirePlan(["basic", "premium"]),
   bulkPromoteStudents,
 );
 
@@ -199,12 +201,114 @@ router.patch("/results/unpublish", auth, isAdmin, unpublishResult);
 router.get("/report-card", auth, isAdminOrTeacher, getStudentReport);
 
 // student assessment
-router.post("/student-assessments", auth, isAdminOrTeacher, createAssessment);
-router.get("/assessments", auth, isAdminOrTeacher, getAllAssessments);
-router.get("/assessments/:id", auth, isAdminOrTeacher, getAssessmentById);
-router.put("/assessments/:id", auth, isAdminOrTeacher, updateAssessment);
-router.delete("/assessments/:id", auth, isAdminOrTeacher, deleteAssessment);
+router.post(
+  "/student-assessments",
+  auth,
+  isAdminOrTeacher,
+  requirePlan(["basic", "premium"]),
+  createAssessment,
+);
+router.get(
+  "/assessments",
+  auth,
+  isAdminOrTeacher,
+  requirePlan(["basic", "premium"]),
+  getAllAssessments,
+);
+router.get(
+  "/assessments/:id",
+  auth,
+  isAdminOrTeacher,
+  requirePlan(["basic", "premium"]),
+  getAssessmentById,
+);
+router.put(
+  "/assessments/:id",
+  auth,
+  isAdminOrTeacher,
+  requirePlan(["basic", "premium"]),
+  updateAssessment,
+);
+router.delete(
+  "/assessments/:id",
+  auth,
+  isAdminOrTeacher,
+  requirePlan(["basic", "premium"]),
+  deleteAssessment,
+);
 
-router.get("/id-cards/students", auth, isAdmin, getStudentsForIdCards)
+router.get(
+  "/id-cards/students",
+  auth,
+  isAdmin,
+  requirePlan(["basic", "premium"]),
+  getStudentsForIdCards,
+);
 
+const schoolController = require("../controllers/schoolController");
+// ...
+router.get("/school/me", auth, isAdminOrTeacher, schoolController.getMySchool);
+
+const isSuperAdmin = require("../middleware/isSuperAdmin");
+const {
+  getAllSchools,
+  onboardSchool,
+  updateSchool,
+  toggleSchoolStatus,
+} = require("../controllers/schoolController");
+// ==========================================
+// SUPER ADMIN ROUTES
+
+router.get("/schools", auth, isSuperAdmin, getAllSchools);
+router.post("/schools/onboard", auth, isSuperAdmin, onboardSchool);
+router.put("/schools/:id", auth, isSuperAdmin, updateSchool); // ✅ NEW
+router.patch(
+  "/schools/:id/toggle-status",
+  auth,
+  isSuperAdmin,
+  toggleSchoolStatus,
+); // ✅ NEW
+
+// Add this near the bottom of adminRoutes.js
+router.get(
+  "/analytics",
+  auth,
+  isAdmin,
+  requirePlan(["premium"]),
+  async (req, res) => {
+    try {
+      const Student = require("../models/Student");
+      const Result = require("../models/Result");
+
+      // Example: Get total students and average score per class
+      const classes = await Class.find({ schoolId: req.user.schoolId });
+      const analytics = await Promise.all(
+        classes.map(async (cls) => {
+          const results = await Result.find({
+            class: cls._id,
+            published: true,
+          });
+          const avg =
+            results.length > 0
+              ? (
+                  results.reduce((sum, r) => sum + r.total, 0) / results.length
+                ).toFixed(2)
+              : 0;
+          return {
+            className: cls.className,
+            average: avg,
+            totalResults: results.length,
+          };
+        }),
+      );
+
+      res.status(200).json({ success: true, analytics });
+    } catch (error) {
+      res
+        .status(500)
+        .json({ success: false, message: "Internal Server Error" });
+    }
+  },
+);
+router.get("/analytics", auth, isAdmin, requirePlan(["premium"]), getAnalytics)
 module.exports = router;

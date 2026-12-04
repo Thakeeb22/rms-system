@@ -36,7 +36,9 @@
               alt="Edulog Academy logo"
             />
           </div>
-          <h1 class="font-bold text-2xl text-blue-500">Edulog Academy</h1>
+          <h1 class="text-2xl font-bold text-gray-800 text-center">
+            <span class="dynamic-school-name">School</span>
+          </h1>
           <p>Result Management System</p>
         </div>
         <nav class="flex-1 overflow-y-auto">
@@ -127,6 +129,13 @@
                 Reports</a
               >
             </li>
+            <li data-feature="analytics" class="rounded hover:bg-blue-500 hover:text-white p-3 transition">
+  <a href="./analytics.html" class="flex items-center gap-3">
+    <i class="fa-solid fa-chart-pie"></i> Analytics
+    <span class="ml-auto text-[10px] bg-purple-500 text-white px-2 py-0.5 rounded-full">PRO</span>
+  </a>
+</li>
+            
           </ul>
         </nav>
         <div class="p-4 border-t-2 border-gray-400">
@@ -147,7 +156,7 @@
           alt="Edulog logo"
           class="w-20 h-20 md:hidden"
         />
-        <p class="hidden md:block">Edulog > Dashboard</p>
+        <p class="hidden md:block"> Dashboard</p>
         <div class="relative">
           <i
             class="fa-solid fa-magnifying-glass absolute top-4 left-2 z-10"
@@ -184,7 +193,9 @@
           class="absolute right-0 top-0 h-full w-72 bg-white shadow-xl p-5 overflow-y-auto"
         >
           <div class="flex items-center justify-between mb-6">
-            <h2 class="text-xl font-bold text-blue-500">Edulog Academy</h2>
+            <h2 class="text-xl font-bold text-center">
+              <span class="dynamic-school-name">School/span>
+            </h2>
 
             <button
               id="closeMobileMenu"
@@ -451,6 +462,13 @@
             });
         });
       }
+    </script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof loadSchoolDetailsDisplay === "function") {
+          loadSchoolDetailsDisplay();
+        }
+      });
     </script>
   </body>
 </html>

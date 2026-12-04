@@ -1,26 +1,32 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const attendanceSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: [true, "School ID is required"],
+      index: true,
+    },
     student: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Student',
+      ref: "Student",
       required: true,
     },
     // Historical Snapshots: Preserves the exact context at the time of scanning
     class: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Class',
+      ref: "Class",
       required: true,
     },
     session: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Session',
+      ref: "Session",
       required: true,
     },
     term: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Term',
+      ref: "Term",
       required: true,
     },
     // The calendar date of the attendance (normalized to start of day for indexing)
@@ -35,17 +41,17 @@ const attendanceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Present', 'Late', 'Excused', 'Absent'],
-      default: 'Present',
+      enum: ["Present", "Late", "Excused", "Absent"],
+      default: "Present",
     },
     method: {
       type: String,
-      enum: ['QR', 'MANUAL'],
-      default: 'QR',
+      enum: ["QR", "MANUAL"],
+      default: "QR",
     },
     recordedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: "User",
       required: true,
     },
     // Idempotency key for safe offline synchronization
@@ -57,7 +63,7 @@ const attendanceSchema = new mongoose.Schema(
   },
   {
     timestamps: true, // Adds createdAt and updatedAt automatically
-  }
+  },
 );
 
 // ==========================================
@@ -74,4 +80,4 @@ attendanceSchema.index({ class: 1, date: 1 });
 // 3. Fast lookup for Admin global views.
 attendanceSchema.index({ date: 1 });
 
-module.exports = mongoose.model('Attendance', attendanceSchema);
+module.exports = mongoose.model("Attendance", attendanceSchema);

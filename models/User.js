@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: [true, "School ID is rquired"],
+      index: true,
+    },
     fullname: {
       type: String,
       required: [true, "Full name is required"],
@@ -10,7 +16,7 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       required: [true, "Email is required"],
-      unique: true,
+
       lowercase: true,
       trim: true,
     },
@@ -25,25 +31,27 @@ const userSchema = new mongoose.Schema(
     phone: {
       type: String,
       required: [true, "Phone Number is required"],
-      unique: true,
+
       trim: true,
     },
     role: {
       type: String,
-      enum: ["admin", "teacher"],  
-      default: "teacher",  
+      enum: ["super_admin", "admin", "teacher"],
+      default: "teacher",
     },
     assignedClass: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Class",  
+      ref: "Class",
     },
-    subjects: [{ 
-      type: mongoose.Schema.Types.ObjectId, 
-      ref: "Subject" 
-    }],
+    subjects: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Subject",
+      },
+    ],
     status: {
       type: String,
-      enum: ["active", "inactive"], 
+      enum: ["active", "inactive"],
       default: "active",
     },
     resetPasswordToken: {
@@ -53,7 +61,7 @@ const userSchema = new mongoose.Schema(
       type: Date,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 module.exports = mongoose.model("User", userSchema);

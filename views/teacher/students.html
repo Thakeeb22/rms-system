@@ -32,8 +32,8 @@
               alt="Edulog Academy logo"
             />
           </div>
-          <h1 class="font-bold text-xl text-blue-500 text-center">
-            Edulog Academy
+          <h1 class="text-2xl font-bold text-gray-800 text-center">
+            <span class="dynamic-school-name">School</span>
           </h1>
           <p class="text-xs text-gray-500 text-center">Teacher Portal</p>
         </div>
@@ -118,7 +118,7 @@
             alt="Edulog logo"
             class="w-12 h-12 md:hidden"
           />
-          <p class="hidden md:block font-semibold">Edulog > My Students</p>
+          <p class="hidden md:block font-semibold"> My Students</p>
         </div>
         <button id="mobileMenuBtn" class="md:hidden text-blue-500 p-2 text-xl">
           <i class="fa-solid fa-bars"></i>
@@ -940,6 +940,13 @@
             });
         });
       }
+    </script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof loadSchoolDetailsDisplay === "function") {
+          loadSchoolDetailsDisplay();
+        }
+      });
     </script>
   </body>
 </html>

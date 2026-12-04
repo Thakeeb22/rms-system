@@ -120,12 +120,15 @@ function renderAnnualPreview(report) {
   const termReports = report.termReports || [];
   const summary = report.annualSummary || {};
 
+  // ✅ DYNAMIC SCHOOL NAME
+  const schoolName = report.school?.name || "School Name";
+
   preview.innerHTML = `
     <div class="max-w-4xl mx-auto">
       <!-- Header -->
       <div class="text-center border-b-2 border-purple-500 pb-4 mb-6">
         <h1 class="text-3xl font-bold text-purple-600">ANNUAL REPORT CARD</h1>
-        <p class="text-gray-600 mt-2">Edulog Academy</p>
+        <p class="text-gray-600 mt-2">${escapeHTML(schoolName)}</p>
       </div>
 
       <!-- Student Info -->

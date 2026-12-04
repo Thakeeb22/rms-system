@@ -3,8 +3,10 @@ const Student = require("../models/Student");
 const Session = require("../models/Session");
 const Term = require("../models/Term");
 const Result = require("../models/Result");
+const School = require("../models/School"); // ✅ Import School model
 
-const buildAnnualReport = async (studentId, sessionId) => {
+// ✅ Added schoolId parameter
+const buildAnnualReport = async (studentId, sessionId, schoolId) => {
   if (!studentId || !sessionId) {
     throw new Error("Student and Session are required");
   }
@@ -13,6 +15,12 @@ const buildAnnualReport = async (studentId, sessionId) => {
     !mongoose.Types.ObjectId.isValid(sessionId)
   ) {
     throw new Error("Invalid ID.");
+  }
+
+  // ✅ Fetch School Details
+  const school = await School.findById(schoolId);
+  if (!school) {
+    throw new Error("School not found.");
   }
 
   const student = await Student.findById(studentId).populate(
@@ -32,8 +40,8 @@ const buildAnnualReport = async (studentId, sessionId) => {
   if (terms.length === 0) {
     throw new Error("No terms found.");
   }
-  const termReports = [];
 
+  const termReports = [];
   let annualGrandTotal = 0;
   let annualSubjects = 0;
 
@@ -49,19 +57,15 @@ const buildAnnualReport = async (studentId, sessionId) => {
       .populate("teacher", "fullname")
       .populate("class", "className")
       .sort({ createdAt: 1 });
-    if (results.length === 0) {
-      continue;
-    }
+
+    if (results.length === 0) continue;
 
     const totalSubjects = results.length;
-
     const grandTotal = results.reduce((sum, result) => sum + result.total, 0);
-
     const average = grandTotal / totalSubjects;
 
     let grade = "";
     let remark = "";
-
     if (average >= 70) {
       grade = "A";
       remark = "Excellent";
@@ -92,65 +96,61 @@ const buildAnnualReport = async (studentId, sessionId) => {
       remark,
       results,
     });
+
     annualGrandTotal += grandTotal;
     annualSubjects += totalSubjects;
   }
+
   if (termReports.length === 0) {
     throw new Error("No published results for this session.");
   }
+
   const annualAverage = annualGrandTotal / annualSubjects;
 
   let teacherRemark = "";
-
-  if (annualAverage >= 70) {
+  if (annualAverage >= 70)
     teacherRemark =
       "Excellent performance throughout the academic session. Keep it up.";
-  } else if (annualAverage >= 60) {
+  else if (annualAverage >= 60)
     teacherRemark = "Very good performance. Continue working hard.";
-  } else if (annualAverage >= 50) {
+  else if (annualAverage >= 50)
     teacherRemark = "Good performance. Greater consistency is needed.";
-  } else if (annualAverage >= 45) {
+  else if (annualAverage >= 45)
     teacherRemark = "Fair performance. Put more effort into your studies.";
-  } else if (annualAverage >= 40) {
+  else if (annualAverage >= 40)
     teacherRemark = "You can do better with more commitment.";
-  } else {
-    teacherRemark = "Poor performance. Serious improvement is required.";
-  }
-  let principalRemark = "";
+  else teacherRemark = "Poor performance. Serious improvement is required.";
 
-  if (annualAverage >= 70) {
+  let principalRemark = "";
+  if (annualAverage >= 70)
     principalRemark = "Promoted to the next class. Outstanding performance.";
-  } else if (annualAverage >= 60) {
+  else if (annualAverage >= 60)
     principalRemark = "Promoted to the next class. Very good performance.";
-  } else if (annualAverage >= 50) {
+  else if (annualAverage >= 50)
     principalRemark = "Promoted to the next class. Good performance.";
-  } else if (annualAverage >= 45) {
+  else if (annualAverage >= 45)
     principalRemark = "Promoted to the next class. Fair performance.";
-  } else if (annualAverage >= 40) {
+  else if (annualAverage >= 40)
     principalRemark =
       "Promoted to the next class. Greater effort is expected next session.";
-  } else {
-    principalRemark = "Not promoted. Significant improvement is required.";
-  }
+  else principalRemark = "Not promoted. Significant improvement is required.";
 
   const classResults = await Result.find({
     class: student.class._id,
     session: sessionId,
     published: true,
   });
-  const studentPerformance = {};
 
+  const studentPerformance = {};
   classResults.forEach((result) => {
     const id = result.student.toString();
     if (!studentPerformance[id]) {
-      studentPerformance[id] = {
-        total: 0,
-        subjects: 0,
-      };
+      studentPerformance[id] = { total: 0, subjects: 0 };
     }
     studentPerformance[id].total += result.total;
     studentPerformance[id].subjects += 1;
   });
+
   const rankings = Object.entries(studentPerformance).map(
     ([studentId, data]) => ({
       studentId,
@@ -158,13 +158,13 @@ const buildAnnualReport = async (studentId, sessionId) => {
     }),
   );
   rankings.sort((a, b) => b.average - a.average);
+
   const numberInClass = rankings.length;
   const index = rankings.findIndex((item) => item.studentId === studentId);
   const position = index >= 0 ? index + 1 : null;
+
   const getOrdinal = (n) => {
-    if (n % 100 >= 11 && n % 100 <= 13) {
-      return `${n}th`;
-    }
+    if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
     switch (n % 10) {
       case 1:
         return `${n}st`;
@@ -180,7 +180,6 @@ const buildAnnualReport = async (studentId, sessionId) => {
 
   let annualGrade = "";
   let annualRemark = "";
-
   if (annualAverage >= 70) {
     annualGrade = "A";
     annualRemark = "Excellent";
@@ -205,6 +204,14 @@ const buildAnnualReport = async (studentId, sessionId) => {
     annualAverage >= 40 ? "Promoted to the next class" : "Not Promoted";
 
   return {
+    // ✅ Add School Data Here
+    school: {
+      name: school.name,
+      address: school.address,
+      phone: school.phone,
+      email: school.email,
+      logo: school.logo,
+    },
     student: {
       fullname: student.fullname,
       admissionNumber: student.admissionNumber,
@@ -227,4 +234,5 @@ const buildAnnualReport = async (studentId, sessionId) => {
     },
   };
 };
+
 module.exports = { buildAnnualReport };

@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
 
 const reportAssessmentSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: [true, "School ID is required"],
+      index: true,
+    },
     student: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Student",
@@ -103,15 +109,12 @@ const reportAssessmentSchema = new mongoose.Schema(
       trim: true,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 reportAssessmentSchema.index(
   { student: 1, session: 1, term: 1 },
-  { unique: true }
+  { unique: true },
 );
 
-module.exports = mongoose.model(
-  "ReportAssessment",
-  reportAssessmentSchema
-);
+module.exports = mongoose.model("ReportAssessment", reportAssessmentSchema);

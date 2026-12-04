@@ -3,10 +3,15 @@ const crypto = require("crypto");
 
 const studentSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: [true, "School ID is required"],
+      index: true,
+    },
     admissionNumber: {
       type: String,
       required: [true, "Admission Number is required"],
-      unique: true,
       trim: true,
       uppercase: true,
     },
@@ -54,7 +59,7 @@ const studentSchema = new mongoose.Schema(
       required: true,
       immutable: true,
       index: true,
-      default:()=>
+      default: () =>
         "EDU-" + crypto.randomBytes(12).toString("hex").toUpperCase(),
     },
     photo: {
@@ -64,6 +69,6 @@ const studentSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 module.exports = mongoose.model("Student", studentSchema);
