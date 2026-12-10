@@ -45,6 +45,7 @@ function requireRole(role) {
 function logout() {
   localStorage.removeItem("token");
   localStorage.removeItem("user");
+  localStorage.removeItem("cached_teacher_dashboard");
   sessionStorage.removeItem("token");
   sessionStorage.removeItem("user");
   window.location.href = "/views/login.html";

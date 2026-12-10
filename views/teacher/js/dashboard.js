@@ -8,15 +8,50 @@ if (typeof setupMobileMenu === 'function') setupMobileMenu();
 let dashboardData = null;
 
 /* =========================================================
+CACHE VALIDATION HELPER
+========================================================= */
+function getValidCachedDashboard() {
+  const cachedData = localStorage.getItem('cached_teacher_dashboard');
+  if (!cachedData) return null;
+
+  let parsed;
+  try {
+    parsed = JSON.parse(cachedData);
+  } catch (e) {
+    console.warn('⚠️ Invalid cached dashboard JSON, clearing cache');
+    localStorage.removeItem('cached_teacher_dashboard');
+    return null;
+  }
+
+  const currentUser = getUser();
+  const currentUserId = currentUser?.id;
+  const cachedTeacherId = parsed?.teacher?._id;
+
+  if (!currentUserId || !cachedTeacherId) {
+    console.warn('⚠️ Missing user ID or cached teacher ID, clearing cache');
+    localStorage.removeItem('cached_teacher_dashboard');
+    return null;
+  }
+
+  if (String(cachedTeacherId) !== String(currentUserId)) {
+    console.warn('⚠️ Cached data belongs to different user, clearing cache');
+    localStorage.removeItem('cached_teacher_dashboard');
+    return null;
+  }
+
+  return parsed;
+}
+
+/* =========================================================
 LOAD DASHBOARD (With Offline Caching)
 ========================================================= */
 async function loadDashboard() {
   try {
-    // ✅ OFFLINE CHECK: If offline, load from cache
+    // ✅ OFFLINE CHECK: If offline, load from cache (with identity verification)
     if (!navigator.onLine) {
-      const cachedData = localStorage.getItem('cached_teacher_dashboard');
+      const cachedData = getValidCachedDashboard();
       if (cachedData) {
-        dashboardData = JSON.parse(cachedData);
+        dashboardData = cachedData;
         renderTeacherInfo();
         renderStats();
         renderAssignments();
@@ -25,7 +60,7 @@ async function loadDashboard() {
         console.log('📴 Teacher dashboard loaded from offline cache');
         return;
       } else {
-        alert('No cached data available. Please connect to the internet.');
+        alert('No cached data available or session mismatch. Please connect to the internet.');
         return;
       }
     }
@@ -37,10 +72,19 @@ async function loadDashboard() {
     }
 
     dashboardData = response.data?.dashboard;
-    
-    // ✅ Cache the data
-    localStorage.setItem('cached_teacher_dashboard', JSON.stringify(dashboardData));
-    
+
+    // ✅ Cache the data (only if it belongs to current user)
+    const currentUserId = getUser()?.id;
+    if (dashboardData?.teacher?._id && currentUserId) {
+      if (String(dashboardData.teacher._id) === String(currentUserId)) {
+        localStorage.setItem('cached_teacher_dashboard', JSON.stringify(dashboardData));
+      } else {
+        console.warn('⚠️ Cache save skipped: teacher ID mismatch');
+      }
+    } else {
+      console.warn('⚠️ Cache save skipped: missing user ID or teacher ID');
+    }
+
     renderTeacherInfo();
     renderStats();
     renderAssignments();
@@ -50,11 +94,11 @@ async function loadDashboard() {
 
   } catch (error) {
     console.error("Failed to load dashboard:", error);
-    
-    // ✅ FALLBACK: Try to use cached data
-    const cachedData = localStorage.getItem('cached_teacher_dashboard');
+
+    // ✅ FALLBACK: Try to use cached data (with identity verification)
+    const cachedData = getValidCachedDashboard();
     if (cachedData) {
-      dashboardData = JSON.parse(cachedData);
+      dashboardData = cachedData;
       renderTeacherInfo();
       renderStats();
       renderAssignments();
@@ -62,7 +106,7 @@ async function loadDashboard() {
       showOfflineBanner();
       console.log('⚠️ Network failed, fell back to cached dashboard data');
     } else {
-      alert(error.message || "Failed to load dashboard. Please try again or contact admin.");
+      alert('Network error. Please reconnect and try again.');
     }
   }
 }
@@ -105,13 +149,27 @@ RENDER STATS
 ========================================================= */
 function renderStats() {
   if (!dashboardData) return;
-  
+
   document.getElementById("statStudents").textContent = dashboardData.totalStudents || 0;
   document.getElementById("statSubjects").textContent = dashboardData.totalAssignments || 0;
   document.getElementById("statResults").textContent = dashboardData.totalResults || 0;
   document.getElementById("statPublished").textContent = dashboardData.publishedResults || 0;
   document.getElementById("statUnpublished").textContent = dashboardData.unpublishedResults || 0;
   document.getElementById("statAssessments").textContent = dashboardData.totalAssessments || 0;
+
+  // My Class Students card - only show for class teachers (has assignedClass)
+  const myClassCard = document.getElementById("statMyClassStudentsCard");
+  const myClassCount = document.getElementById("statMyClassStudents");
+  const hasAssignedClass = dashboardData.teacher?.assignedClass;
+
+  if (myClassCard && myClassCount) {
+    if (hasAssignedClass) {
+      myClassCard.classList.remove("hidden");
+      myClassCount.textContent = dashboardData.myClassStudents || 0;
+    } else {
+      myClassCard.classList.add("hidden");
+    }
+  }
 }
 
 /* =========================================================

@@ -264,7 +264,7 @@ function getGradeColor(grade) {
   return colors[grade] || "bg-gray-100 text-gray-600";
 }
 
-function downloadPDF() {
+async function downloadPDF() {
   const studentId = document.getElementById("reportStudent")?.value;
   const sessionId = document.getElementById("reportSession")?.value;
   const termId = document.getElementById("reportTerm")?.value;
@@ -274,14 +274,46 @@ function downloadPDF() {
     return;
   }
 
-  // ✅ Get token from localStorage (same as teacher endpoint)
-  const token =
-    localStorage.getItem("token") || sessionStorage.getItem("token");
+  const token = getToken();
+  if (!token) {
+    showMessage("reportMessage", "Authentication token missing. Please log in again.", "error");
+    return;
+  }
 
-  // ✅ Use CONFIG.BASE_URL and append token
-  const pdfUrl = `${CONFIG.BASE_URL}/pdf/student-report?studentId=${studentId}&sessionId=${sessionId}&termId=${termId}&token=${token}`;
+  try {
+    const response = await fetch(
+      `${CONFIG.BASE_URL}/pdf/student-report?studentId=${studentId}&sessionId=${sessionId}&termId=${termId}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
 
-  window.open(pdfUrl, "_blank");
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to download PDF report card.");
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+
+    // Sanitize student name for filename
+    const studentName = currentReport?.student?.fullname || "report-card";
+    const sanitizedName = studentName.replace(/[\\/:*?"<>|]/g, "").trim();
+    a.download = `${sanitizedName} - Report Card.pdf`;
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error("PDF download error:", error);
+    showMessage("reportMessage", error.message || "Failed to download PDF.", "error");
+  }
 }
 /* =========================================================
 EVENT LISTENERS

@@ -9,10 +9,6 @@ const auth = async (req, res, next) => {
     // 1. Try to get token from Header (Standard API calls)
     if (authHeader && authHeader.startsWith("Bearer ")) {
       token = authHeader.split(" ")[1];
-    } 
-    // 2. Fallback: Get token from Query String (For PDF/File downloads)
-    else if (req.query.token) {
-      token = req.query.token;
     }
 
     if (!token || token === "undefined" || token === "null" || token.trim() === "") {

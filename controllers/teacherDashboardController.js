@@ -25,26 +25,49 @@ const getTeacherDashboard = async (req, res) => {
     const currentSession = await Session.findOne({ isCurrent: true, schoolId });
     const currentTerm = await Term.findOne({ isCurrent: true, schoolId });
 
-    let totalStudents = 0;
-    let students = [];
-    if (teacher.assignedClass) {
-      students = await Student.find({
-        class: teacher.assignedClass._id,
-        isActive: true,
-        schoolId,
-      })
-        .select("fullname admissionNumber gender guardianName guardianPhone")
-        .sort({ fullname: 1 });
-      totalStudents = students.length;
-    }
-
-    // 🔑 TENANT ISOLATION: Add schoolId
+    // 🔑 TENANT ISOLATION: Fetch subject assignments early for student count
     const myAssignments = await ClassSubject.find({
       subjectTeacher: teacherId,
       schoolId,
     })
       .populate("class", "className")
       .populate("subject", "subjectName");
+
+    let totalStudents = 0;
+    let myClassStudents = 0;
+    let students = [];
+
+    // Build a Set of unique class IDs from assignedClass + ClassSubject assignments
+    const allClassIds = new Set();
+    if (teacher.assignedClass && teacher.assignedClass._id) {
+      allClassIds.add(teacher.assignedClass._id.toString());
+    }
+    if (myAssignments && myAssignments.length > 0) {
+      myAssignments
+        .filter(a => a.class && a.class._id)
+        .forEach(a => allClassIds.add(a.class._id.toString()));
+    }
+
+    const uniqueClassIds = [...allClassIds];
+
+    // Calculate totalStudents: unique active students across ALL classes the teacher teaches
+    if (uniqueClassIds.length > 0) {
+      students = await Student.find({
+        class: { $in: uniqueClassIds },
+        isActive: true,
+        schoolId,
+      })
+        .select("fullname admissionNumber gender guardianName guardianPhone class")
+        .sort({ fullname: 1 });
+      totalStudents = students.length;
+    }
+
+    // Calculate myClassStudents: active students in assignedClass only
+    // Reuse the already-fetched students list to avoid duplicate query
+    if (teacher.assignedClass && teacher.assignedClass._id && students.length > 0) {
+      const assignedClassId = teacher.assignedClass._id.toString();
+      myClassStudents = students.filter(s => s.class.toString() === assignedClassId).length;
+    }
 
     let totalResults = 0,
       publishedResults = 0,
@@ -90,6 +113,7 @@ const getTeacherDashboard = async (req, res) => {
       success: true,
       dashboard: {
         teacher: {
+          _id: teacher._id.toString(),
           fullname: teacher.fullname,
           email: teacher.email,
           phone: teacher.phone,
@@ -99,6 +123,7 @@ const getTeacherDashboard = async (req, res) => {
         currentSession,
         currentTerm,
         totalStudents,
+        myClassStudents,
         students,
         totalAssignments: myAssignments.length,
         myAssignments,
@@ -125,7 +150,7 @@ const getTeacherStudents = async (req, res) => {
 
     const teacher = await User.findById(teacherId).populate(
       "assignedClass",
-      "className",
+      "_id className",
     );
     if (!teacher || teacher.role !== "teacher")
       return res
@@ -144,7 +169,11 @@ const getTeacherStudents = async (req, res) => {
         subjectTeacher: teacherId,
         schoolId,
       });
-      if (!classSubjectAssignment)
+      // ✅ FIX: Also allow if class teacher for this class
+      const isClassTeacher = teacher.assignedClass &&
+        teacher.assignedClass._id &&
+        teacher.assignedClass._id.toString() === classId;
+      if (!classSubjectAssignment && !isClassTeacher)
         return res
           .status(403)
           .json({

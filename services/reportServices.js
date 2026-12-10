@@ -27,7 +27,7 @@ const buildStudentReport = async (studentId, sessionId, termId, schoolId) => {
 
   const student = await Student.findById(studentId).populate(
     "class",
-    "className",
+    "className classTeacher",
   );
   if (!student) {
     throw new Error("Student not found.");
@@ -160,7 +160,7 @@ const buildStudentReport = async (studentId, sessionId, termId, schoolId) => {
         "Significant improvement is required. Consider extra classes.";
   }
 
-  const classTeacher = results[0].teacher.fullname;
+  const classTeacher = student.class?.classTeacher?.fullname || "Not Assigned";
 
   const assessment = await ReportAssessment.findOne({
     student: studentId,

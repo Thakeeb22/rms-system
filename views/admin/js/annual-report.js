@@ -241,7 +241,7 @@ function getGradeColor(grade) {
 /* =========================================================
 DOWNLOAD PDF
 ========================================================= */
-function downloadPDF() {
+async function downloadPDF() {
   const studentId = document.getElementById("annualStudent")?.value;
   const sessionId = document.getElementById("annualSession")?.value;
 
@@ -250,9 +250,41 @@ function downloadPDF() {
     return;
   }
 
-  const token = localStorage.getItem("token") || sessionStorage.getItem("token")
-  const pdfUrl = `${CONFIG.BASE_URL}/annual-report/pdf?studentId=${studentId}&sessionId=${sessionId}&token=${token}`;
-  window.open(pdfUrl, "_blank");
+  const token = getToken();
+  if (!token) {
+    showMessage("annualMessage", "Authentication token missing. Please log in again.", "error");
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `${CONFIG.BASE_URL}/annual-report/pdf?studentId=${studentId}&sessionId=${sessionId}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to download annual report PDF.");
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `annual-report-${studentId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error("PDF download error:", error);
+    showMessage("annualMessage", error.message || "Failed to download PDF.", "error");
+  }
 }
 
 /* =========================================================
